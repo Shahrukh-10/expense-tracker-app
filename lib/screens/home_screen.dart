@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
+import 'package:flutter_slidable/flutter_slidable.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../providers/expense_provider.dart';
@@ -9,6 +11,8 @@ import '../widgets/animated_number.dart';
 import '../widgets/animated_card.dart';
 import '../widgets/space_background.dart';
 import '../widgets/dashboard_widgets.dart';
+import '../widgets/daily_limit_progress.dart';
+import 'calendar_screen.dart';
 import '../utils/page_transitions.dart';
 import 'sms_import_screen.dart';
 import 'transaction_detail_screen.dart';
@@ -375,6 +379,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                     
                     // Balance Card
                     _buildBalanceCard(context, isDark),
+                    
+                    // Daily Spending Limit Progress
+                    const DailyLimitProgress(),
                     const SizedBox(height: 16),
                     
                     // Quick Stats Row
@@ -513,7 +520,20 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
             isDark: isDark,
           ),
         ),
-        const SizedBox(width: 10),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _buildQuickActionButton(
+            icon: Icons.calendar_month_rounded,
+            label: 'Calendar',
+            color: const Color(0xFFEC4899),
+            onTap: () => Navigator.push(
+              context,
+              PageTransitions.slideRight(page: const CalendarScreen()),
+            ),
+            isDark: isDark,
+          ),
+        ),
+        const SizedBox(width: 8),
         Expanded(
           child: _buildQuickActionButton(
             icon: Icons.repeat_rounded,
@@ -526,7 +546,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
             isDark: isDark,
           ),
         ),
-        const SizedBox(width: 10),
+        const SizedBox(width: 8),
         Expanded(
           child: _buildQuickActionButton(
             icon: Icons.sms_rounded,
@@ -1401,7 +1421,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                       child: FadeInAnimation(
                         child: Padding(
                           padding: const EdgeInsets.only(bottom: 10),
-                          child: _buildTransactionCard(expense, isDark, context),
+                          child: _buildSlidableTransaction(expense, isDark, context),
                         ),
                       ),
                     ),
@@ -1437,6 +1457,129 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
         );
       },
     );
+  }
+
+  /// Wraps transaction card with swipe actions (edit/delete)
+  Widget _buildSlidableTransaction(Expense expense, bool isDark, BuildContext context) {
+    return Slidable(
+      key: ValueKey(expense.id),
+      
+      // Swipe right for edit
+      startActionPane: ActionPane(
+        motion: const DrawerMotion(),
+        extentRatio: 0.25,
+        children: [
+          SlidableAction(
+            onPressed: (_) {
+              HapticFeedback.mediumImpact();
+              _editExpense(context, expense);
+            },
+            backgroundColor: const Color(0xFF3B82F6),
+            foregroundColor: Colors.white,
+            icon: Icons.edit_rounded,
+            label: 'Edit',
+            borderRadius: const BorderRadius.horizontal(left: Radius.circular(16)),
+          ),
+        ],
+      ),
+      
+      // Swipe left for delete
+      endActionPane: ActionPane(
+        motion: const DrawerMotion(),
+        extentRatio: 0.25,
+        dismissible: DismissiblePane(
+          onDismissed: () {
+            HapticFeedback.heavyImpact();
+            _deleteExpenseWithUndo(context, expense);
+          },
+        ),
+        children: [
+          SlidableAction(
+            onPressed: (_) {
+              HapticFeedback.heavyImpact();
+              _deleteExpenseWithUndo(context, expense);
+            },
+            backgroundColor: const Color(0xFFEF4444),
+            foregroundColor: Colors.white,
+            icon: Icons.delete_rounded,
+            label: 'Delete',
+            borderRadius: const BorderRadius.horizontal(right: Radius.circular(16)),
+          ),
+        ],
+      ),
+      
+      child: _buildTransactionCard(expense, isDark, context),
+    );
+  }
+
+  /// Edit expense - navigate to edit screen
+  void _editExpense(BuildContext context, Expense expense) {
+    Navigator.push(
+      context,
+      PageTransitions.slideRight(
+        page: AddExpenseScreen(expenseToEdit: expense),
+      ),
+    );
+  }
+
+  /// Delete expense with undo snackbar
+  void _deleteExpenseWithUndo(BuildContext context, Expense expense) async {
+    final provider = context.read<ExpenseProvider>();
+    
+    try {
+      // Store for potential undo
+      final undoService = context.read<UndoService>();
+      undoService.storeDeletedExpense(expense);
+      
+      // Delete the expense
+      await provider.deleteExpense(expense.id);
+      
+      // Show undo snackbar
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).clearSnackBars();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Row(
+              children: [
+                const Icon(Icons.delete_outline, color: Colors.white, size: 20),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Deleted: ${expense.description}',
+                    style: const TextStyle(color: Colors.white),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+            backgroundColor: const Color(0xFF374151),
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            duration: const Duration(seconds: 5),
+            action: SnackBarAction(
+              label: 'UNDO',
+              textColor: const Color(0xFF60A5FA),
+              onPressed: () async {
+                final restoredExpense = undoService.restoreExpense();
+                if (restoredExpense != null) {
+                  await provider.addExpense(restoredExpense);
+                  HapticFeedback.mediumImpact();
+                }
+              },
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error deleting: $e'),
+            backgroundColor: const Color(0xFFEF4444),
+          ),
+        );
+      }
+    }
   }
 
   Widget _buildTransactionCard(Expense expense, bool isDark, BuildContext context) {

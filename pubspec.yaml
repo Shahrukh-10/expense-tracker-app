@@ -29,6 +29,14 @@ dependencies:
   timezone: ^0.9.4
   hive: ^2.2.3
   hive_flutter: ^1.1.0
+  # Premium UI dependencies
+  table_calendar: ^3.0.9
+  flutter_slidable: ^3.1.0
+  quick_actions: ^1.0.0
+  glassmorphism: ^3.0.0
+  confetti: ^0.7.0
+  vibration: ^2.0.0
+  lottie: ^3.0.0
 
 dev_dependencies:
   flutter_test:

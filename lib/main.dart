@@ -7,6 +7,12 @@ import 'services/ai_service.dart';
 import 'services/sms_service.dart';
 import 'services/category_learning_service.dart';
 import 'services/notification_service.dart';
+import 'services/daily_limit_service.dart';
+import 'services/streak_service.dart';
+import 'services/undo_service.dart';
+import 'services/quick_amounts_service.dart';
+import 'services/duplicate_detection_service.dart';
+import 'services/comparison_service.dart';
 import 'models/expense_model.dart';
 import 'screens/home_screen.dart';
 import 'screens/add_expense_screen.dart';
@@ -31,6 +37,27 @@ void main() async {
     final categoryLearningService = CategoryLearningService();
     await categoryLearningService.initialize();
     
+    // Initialize daily limit service
+    final dailyLimitService = DailyLimitService();
+    await dailyLimitService.initialize();
+    
+    // Initialize streak service
+    final streakService = StreakService();
+    await streakService.initialize();
+    
+    // Initialize quick amounts service
+    final quickAmountsService = QuickAmountsService();
+    await quickAmountsService.initialize();
+    
+    // Initialize undo service (no async init needed)
+    final undoService = UndoService();
+    
+    // Initialize duplicate detection service (no async init needed)
+    final duplicateDetectionService = DuplicateDetectionService();
+    
+    // Initialize comparison service (no async init needed)
+    final comparisonService = ComparisonService();
+    
     // Initialize notification service (wrapped in try-catch for safety)
     NotificationService? notificationService;
     try {
@@ -51,6 +78,12 @@ void main() async {
           Provider<SMSService>(create: (_) => SMSService()),
           Provider<ExportService>(create: (_) => ExportService()),
           Provider<CategoryLearningService>(create: (_) => categoryLearningService),
+          Provider<DailyLimitService>(create: (_) => dailyLimitService),
+          Provider<StreakService>(create: (_) => streakService),
+          Provider<QuickAmountsService>(create: (_) => quickAmountsService),
+          Provider<UndoService>(create: (_) => undoService),
+          Provider<DuplicateDetectionService>(create: (_) => duplicateDetectionService),
+          Provider<ComparisonService>(create: (_) => comparisonService),
           if (notificationService != null)
             Provider<NotificationService>(create: (_) => notificationService!),
           ChangeNotifierProvider<ThemeProvider>(
