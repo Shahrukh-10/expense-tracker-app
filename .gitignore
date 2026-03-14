@@ -1,0 +1,46 @@
+# Flutter/Dart
+.dart_tool/
+.packages
+build/
+*.iml
+.idea/
+*.log
+
+# Android
+android/.gradle/
+android/local.properties
+android/*.iml
+android/app/debug/
+android/app/release/
+*.apk
+*.aab
+*.jks
+*.keystore
+
+# iOS
+ios/Pods/
+ios/.symlinks/
+ios/Flutter/Flutter.framework
+ios/Flutter/Flutter.podspec
+*.xcworkspace
+
+# macOS
+macos/Flutter/ephemeral/
+
+# Generated
+*.g.dart
+*.freezed.dart
+.flutter-plugins
+.flutter-plugins-dependencies
+
+# IDE
+.vscode/
+*.swp
+*.swo
+
+# Secrets
+.env
+*.env
+
+# Coverage
+coverage/
