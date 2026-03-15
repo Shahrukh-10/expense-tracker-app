@@ -64,6 +64,18 @@ class Expense {
   // User notes and comments
   String? note; // User's note about the expense (e.g., "Birthday gift for mom")
   String? comment; // Additional comment or reason
+  
+  // Tags for organization
+  List<String> tags; // Custom tags (e.g., "reimbursable", "shared", "personal")
+  
+  // Receipt image
+  String? receiptPath; // Path to receipt image
+  
+  // Pinned/favorite
+  bool isPinned; // If true, shown at top of lists
+  
+  // Incognito mode
+  bool isIncognito; // If true, hidden from main list (privacy)
 
   Expense({
     required this.id,
@@ -86,6 +98,10 @@ class Expense {
     this.inactiveReason,
     this.note,
     this.comment,
+    this.tags = const [],
+    this.receiptPath,
+    this.isPinned = false,
+    this.isIncognito = false,
   }) : bankName = bankName.trim().toUpperCase(),
        accountNumber = accountNumber.trim().toUpperCase();
 
@@ -123,6 +139,10 @@ class Expense {
     'inactiveReason': inactiveReason,
     'note': note,
     'comment': comment,
+    'tags': tags,
+    'receiptPath': receiptPath,
+    'isPinned': isPinned,
+    'isIncognito': isIncognito,
   };
 
   factory Expense.fromJson(Map<String, dynamic> json) => Expense(
@@ -148,6 +168,10 @@ class Expense {
     inactiveReason: json['inactiveReason'] as String?,
     note: json['note'] as String?,
     comment: json['comment'] as String?,
+    tags: (json['tags'] as List<dynamic>?)?.cast<String>() ?? [],
+    receiptPath: json['receiptPath'] as String?,
+    isPinned: json['isPinned'] as bool? ?? false,
+    isIncognito: json['isIncognito'] as bool? ?? false,
   );
   
   /// Mark this expense as inactive with optional reason

@@ -2,6 +2,139 @@
 
 All notable changes to the Expense Tracker AI app will be documented in this file.
 
+## [2.1.0] - 2026-03-15 - Smart Insights & Security Update 🔒📊
+
+### 📱 Home Screen Widgets (NEW!)
+
+Five beautiful liquid morphism widgets for your home screen:
+
+- **Quick Add (2×1)** - Tap to add expense instantly
+- **Today's Summary (2×2)** - Today's spending + daily limit progress
+- **Weekly Overview (4×2)** - Mini bar chart with week total
+- **Streak Widget (2×1)** - Current streak with fire glow animation
+- **Quick Stats (2×2)** - Today/Week/Month totals at a glance
+
+#### Widget Features
+- Glass effect with gradient borders
+- Dark/Light mode auto-detection
+- Real-time updates on expense changes
+- Tap to open relevant screen
+
+### 🔒 Security Features (NEW!)
+
+#### App Lock (`lib/services/app_lock_service.dart`)
+- 4-digit PIN setup and verification
+- Biometric authentication (Face ID / Touch ID / Fingerprint)
+- Auto-lock timer (1, 5, 15, 30 minutes)
+- Lock on app close option
+
+#### Lock Screen (`lib/screens/lock_screen.dart`)
+- Beautiful PIN entry with dot indicators
+- Shake animation on wrong PIN
+- Biometric quick access button
+- Secure storage for PIN
+
+#### Privacy Features
+- **Hide Amounts** - Toggle to show "••••••" instead of numbers
+- **Incognito Expenses** - Hidden from main list, requires auth to view
+- Formatted amounts respect privacy setting
+
+### 📊 Financial Insights (NEW!)
+
+New Insights Screen (`lib/screens/insights_screen.dart`) with:
+
+#### Quick Stats
+- 📈 Average Daily Spend
+- 🏆 Biggest Expense
+- 🔄 Most Frequent Category
+- 🎯 Expense-Free Days
+
+#### Advanced Analytics
+- ⚡ **Spending Velocity** - Compare pace to last month
+- ⚖️ **50/30/20 Analysis** - Needs/Wants/Savings split
+- 🕐 **Time of Day Analysis** - When you spend most
+- 📊 **Weekday vs Weekend** - Spending pattern comparison
+- 💳 **Payment Method Split** - UPI/Card/Cash breakdown
+- 🏪 **Merchant Ranking** - Top places you spend
+
+### 🏅 Achievements System (NEW!)
+
+Full gamification system with badges:
+
+#### Achievement Types
+- 🔥 **Streak** - Week Warrior, Month Master, Streak Legend
+- 📝 **Tracking** - First Expense, Tracking Pro, Finance Guru
+- 💰 **Budget** - Budget Planner, Under Budget
+- 💵 **Savings** - No Spend Day, Frugal Week
+- 📅 **Milestone** - Monthly Member, Quarterly Keeper
+- ✨ **Special (Secret)** - Night Owl, Early Bird, Big Spender
+
+#### Features
+- Progress tracking for each achievement
+- Unlock animations with confetti
+- Achievement detail modal
+- Filter by type and status
+
+### 📝 Expense Model Enhancements
+
+New fields added to Expense:
+```dart
+List<String> tags;      // Custom tags (reimbursable, shared, etc.)
+String? receiptPath;    // Path to receipt image
+bool isPinned;          // Pin to top of list
+bool isIncognito;       // Hidden from main list
+```
+
+### 📦 New Dependencies
+
+```yaml
+home_widget: ^0.4.1        # Home screen widgets
+local_auth: ^2.1.6         # Biometric authentication
+flutter_secure_storage: ^9.0.0  # Secure PIN storage
+image_picker: ^1.0.7       # Receipt photo capture
+image_cropper: ^5.0.1      # Receipt image cropping
+```
+
+### 🆕 New Screens
+
+| Screen | Purpose |
+|--------|---------|
+| `InsightsScreen` | Financial analytics & patterns |
+| `AchievementsScreen` | Badges & gamification |
+| `WidgetPreviewScreen` | Preview home widgets |
+| `LockScreen` | PIN/Biometric entry |
+
+### 🆕 New Services
+
+| Service | Purpose |
+|---------|---------|
+| `HomeWidgetService` | Manage home screen widgets |
+| `AppLockService` | Security & authentication |
+| `AchievementService` | Badges & progress tracking |
+| `InsightsService` | Financial calculations |
+
+### 📋 Documentation
+
+- **TEST_REPORT.md** - Comprehensive test results (192 tests)
+- **NEW_FEATURES.md** - Detailed feature documentation
+- **WIDGET_GUIDE.md** - Home widget setup guide
+
+### 🐛 Bug Fixes
+
+- Fixed AI Insights loading timeout
+- Improved VPA merchant name extraction
+- Added database indexing for filter performance
+- Fixed streak notification scheduling
+
+### 🧪 Testing
+
+- 192 test cases executed
+- 90.6% pass rate (174/192)
+- Performance benchmarks met
+- Edge cases covered
+
+---
+
 ## [2.0.0] - 2026-03-15 - Premium UI Update 🎨
 
 ### 🎨 New Liquid Morphism Design System

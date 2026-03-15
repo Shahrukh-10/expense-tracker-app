@@ -37,6 +37,14 @@ dependencies:
   confetti: ^0.7.0
   vibration: ^2.0.0
   lottie: ^3.0.0
+  # Home screen widgets
+  home_widget: ^0.4.1
+  # Security features
+  local_auth: ^2.1.6
+  flutter_secure_storage: ^9.0.0
+  # Image handling for receipts
+  image_picker: ^1.0.7
+  image_cropper: ^5.0.1
 
 dev_dependencies:
   flutter_test:

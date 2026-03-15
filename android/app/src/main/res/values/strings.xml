@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Expense Tracker AI</string>
+    <string name="widget_description">Track your daily spending at a glance with premium widgets</string>
+</resources>
