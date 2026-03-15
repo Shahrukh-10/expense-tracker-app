@@ -5,7 +5,6 @@ import 'package:provider/provider.dart';
 import '../providers/expense_provider.dart';
 import '../utils/math_expression.dart';
 import '../widgets/glass/glass_card.dart';
-import '../widgets/animated/liquid_background.dart';
 
 class AddExpenseScreen extends StatefulWidget {
   const AddExpenseScreen({Key? key}) : super(key: key);
@@ -103,102 +102,105 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     
+    // Theme-aware background color
+    final backgroundColor = isDark 
+        ? const Color(0xFF0F0F1E) 
+        : const Color(0xFFF5F7FF);
+    
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF0F0F1E) : const Color(0xFFF8F9FC),
-      body: LiquidBackground(
-        orbCount: 2,
-        opacity: isDark ? 0.1 : 0.05,
-        child: CustomScrollView(
-          physics: const BouncingScrollPhysics(),
-          slivers: [
-            // App Bar
-            SliverAppBar(
-              backgroundColor: Colors.transparent,
-              elevation: 0,
-              expandedHeight: 120,
-              floating: false,
-              pinned: true,
-              leading: IconButton(
-                icon: Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: isDark ? Colors.white.withOpacity(0.1) : Colors.black.withOpacity(0.05),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(
-                    Icons.arrow_back_ios_new_rounded,
-                    color: isDark ? Colors.white : const Color(0xFF1F2937),
-                    size: 18,
-                  ),
+      backgroundColor: backgroundColor,
+      body: CustomScrollView(
+        physics: const BouncingScrollPhysics(),
+        slivers: [
+          // App Bar
+          SliverAppBar(
+            backgroundColor: isDark ? const Color(0xFF1A1A2E) : const Color(0xFF667EEA),
+            elevation: 0,
+            expandedHeight: 100,
+            floating: false,
+            pinned: true,
+            leading: IconButton(
+              icon: Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.15),
+                  borderRadius: BorderRadius.circular(12),
                 ),
-                onPressed: () => Navigator.pop(context),
+                child: const Icon(
+                  Icons.arrow_back_ios_new_rounded,
+                  color: Colors.white,
+                  size: 18,
+                ),
               ),
-              flexibleSpace: FlexibleSpaceBar(
-                title: Text(
-                  _isDebit ? 'Add Expense' : 'Add Income',
-                  style: TextStyle(
-                    color: isDark ? Colors.white : const Color(0xFF1F2937),
-                    fontWeight: FontWeight.bold,
-                    fontSize: 20,
-                  ),
+              onPressed: () => Navigator.pop(context),
+            ),
+            flexibleSpace: FlexibleSpaceBar(
+              title: Text(
+                _isDebit ? 'Add Expense' : 'Add Income',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 20,
                 ),
-                background: Container(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: _isDebit
-                          ? (isDark
-                              ? [const Color(0xFF1A1A2E), const Color(0xFF0F0F1E)]
-                              : [const Color(0xFFEF4444).withOpacity(0.1), const Color(0xFFF8F9FC)])
-                          : (isDark
-                              ? [const Color(0xFF1A2E1A), const Color(0xFF0F1E0F)]
-                              : [const Color(0xFF10B981).withOpacity(0.1), const Color(0xFFF8F9FC)]),
-                    ),
+              ),
+              centerTitle: false,
+              titlePadding: const EdgeInsets.only(left: 60, bottom: 16),
+              background: Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: _isDebit
+                        ? (isDark
+                            ? [const Color(0xFF1A1A2E), const Color(0xFF0F0F1E)]
+                            : [const Color(0xFFEF4444), const Color(0xFFDC2626)])
+                        : (isDark
+                            ? [const Color(0xFF1A2E1A), const Color(0xFF0F1E0F)]
+                            : [const Color(0xFF10B981), const Color(0xFF059669)]),
                   ),
                 ),
               ),
             ),
-            
-            // Content
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Expense/Income Toggle
-                    _buildTransactionTypeToggle(isDark),
-                    const SizedBox(height: 20),
-                    
-                    // Amount Section
-                    _buildAmountSection(isDark),
-                    const SizedBox(height: 20),
-                    
-                    // Quick Amount Buttons
-                    _buildQuickAmountButtons(isDark),
-                    const SizedBox(height: 24),
-                    
-                    // Description
-                    _buildDescriptionInput(isDark),
-                    const SizedBox(height: 24),
-                    
-                    // Category
-                    _buildCategorySelector(isDark),
-                    const SizedBox(height: 24),
-                    
-                    // Payment Method
-                    _buildPaymentMethodSelector(isDark),
-                    const SizedBox(height: 32),
-                    
-                    // Add Button
-                    _buildAddButton(isDark),
-                  ],
-                ),
+          ),
+          
+          // Content
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 100),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Expense/Income Toggle
+                  _buildTransactionTypeToggle(isDark),
+                  const SizedBox(height: 20),
+                  
+                  // Amount Section
+                  _buildAmountSection(isDark),
+                  const SizedBox(height: 20),
+                  
+                  // Quick Amount Buttons
+                  _buildQuickAmountButtons(isDark),
+                  const SizedBox(height: 24),
+                  
+                  // Description
+                  _buildDescriptionInput(isDark),
+                  const SizedBox(height: 24),
+                  
+                  // Category
+                  _buildCategorySelector(isDark),
+                  const SizedBox(height: 24),
+                  
+                  // Payment Method
+                  _buildPaymentMethodSelector(isDark),
+                  const SizedBox(height: 32),
+                  
+                  // Add Button
+                  _buildAddButton(isDark),
+                ],
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -316,13 +318,13 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.calculate_rounded, size: 14, color: const Color(0xFF667EEA)),
+                    const Icon(Icons.calculate_rounded, size: 14, color: Color(0xFF667EEA)),
                     const SizedBox(width: 4),
-                    Text(
+                    const Text(
                       'Math supported',
                       style: TextStyle(
                         fontSize: 10,
-                        color: const Color(0xFF667EEA),
+                        color: Color(0xFF667EEA),
                         fontWeight: FontWeight.w500,
                       ),
                     ),

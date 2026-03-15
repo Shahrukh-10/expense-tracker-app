@@ -109,8 +109,8 @@ class AppColors {
   /// Light glass effect
   static Color lightGlass = Colors.white.withOpacity(0.7);
   
-  /// Light glass border
-  static Color lightGlassBorder = Colors.white.withOpacity(0.9);
+  /// Light glass border - more visible in light mode
+  static Color lightGlassBorder = Colors.black.withOpacity(0.05);
   
   /// Light glass highlight
   static Color lightGlassHighlight = Colors.white;

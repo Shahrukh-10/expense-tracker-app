@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import '../widgets/glass/glass_card.dart';
-import '../widgets/animated/liquid_background.dart';
 
 class AppGuideScreen extends StatelessWidget {
   const AppGuideScreen({Key? key}) : super(key: key);
@@ -11,119 +10,115 @@ class AppGuideScreen extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF0F0F1E) : const Color(0xFFF8F9FC),
-      body: LiquidBackground(
-        orbCount: 3,
-        opacity: isDark ? 0.12 : 0.06,
-        child: CustomScrollView(
-          physics: const BouncingScrollPhysics(),
-          slivers: [
-            // App Bar
-            SliverAppBar(
-              backgroundColor: Colors.transparent,
-              elevation: 0,
-              expandedHeight: 140,
-              floating: false,
-              pinned: true,
-              leading: IconButton(
-                icon: Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: isDark ? Colors.white.withOpacity(0.1) : Colors.black.withOpacity(0.05),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(
-                    Icons.arrow_back_ios_new_rounded,
-                    color: isDark ? Colors.white : const Color(0xFF1F2937),
-                    size: 18,
-                  ),
+      backgroundColor: isDark ? const Color(0xFF0F0F1E) : const Color(0xFFF5F7FF),
+      body: CustomScrollView(
+        physics: const BouncingScrollPhysics(),
+        slivers: [
+          // App Bar
+          SliverAppBar(
+            backgroundColor: Colors.transparent,
+            elevation: 0,
+            expandedHeight: 140,
+            floating: false,
+            pinned: true,
+            leading: IconButton(
+              icon: Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: isDark ? Colors.white.withOpacity(0.1) : Colors.black.withOpacity(0.05),
+                  borderRadius: BorderRadius.circular(12),
                 ),
-                onPressed: () => Navigator.pop(context),
+                child: Icon(
+                  Icons.arrow_back_ios_new_rounded,
+                  color: isDark ? Colors.white : const Color(0xFF1F2937),
+                  size: 18,
+                ),
               ),
-              flexibleSpace: FlexibleSpaceBar(
-                title: Text(
-                  'App Guide',
-                  style: TextStyle(
-                    color: isDark ? Colors.white : const Color(0xFF1F2937),
-                    fontWeight: FontWeight.bold,
-                    fontSize: 20,
-                  ),
+              onPressed: () => Navigator.pop(context),
+            ),
+            flexibleSpace: FlexibleSpaceBar(
+              title: Text(
+                'App Guide',
+                style: TextStyle(
+                  color: isDark ? Colors.white : const Color(0xFF1F2937),
+                  fontWeight: FontWeight.bold,
+                  fontSize: 20,
                 ),
-                background: Container(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: isDark
-                          ? [const Color(0xFF1A1A2E), const Color(0xFF0F0F1E)]
-                          : [const Color(0xFF667EEA).withOpacity(0.1), const Color(0xFFF8F9FC)],
-                    ),
+              ),
+              background: Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: isDark
+                        ? [const Color(0xFF1A1A2E), const Color(0xFF0F0F1E)]
+                        : [const Color(0xFF667EEA).withOpacity(0.1), const Color(0xFFF8F9FC)],
                   ),
                 ),
               ),
             ),
-            
-            // Content
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Intro
-                    _buildIntroCard(isDark),
-                    const SizedBox(height: 20),
-                    
-                    // Core Features
-                    _buildSectionHeader('💰 Core Features', isDark),
-                    const SizedBox(height: 12),
-                    _buildFeatureSection(isDark, _coreFeatures),
-                    const SizedBox(height: 24),
-                    
-                    // Analytics
-                    _buildSectionHeader('📊 Analytics & Insights', isDark),
-                    const SizedBox(height: 12),
-                    _buildFeatureSection(isDark, _analyticsFeatures),
-                    const SizedBox(height: 24),
-                    
-                    // Budgeting
-                    _buildSectionHeader('🎯 Budgeting', isDark),
-                    const SizedBox(height: 12),
-                    _buildFeatureSection(isDark, _budgetingFeatures),
-                    const SizedBox(height: 24),
-                    
-                    // Gamification
-                    _buildSectionHeader('🔥 Gamification', isDark),
-                    const SizedBox(height: 12),
-                    _buildFeatureSection(isDark, _gamificationFeatures),
-                    const SizedBox(height: 24),
-                    
-                    // Quick Actions
-                    _buildSectionHeader('⚡ Quick Actions', isDark),
-                    const SizedBox(height: 12),
-                    _buildFeatureSection(isDark, _quickActionFeatures),
-                    const SizedBox(height: 24),
-                    
-                    // Security
-                    _buildSectionHeader('🔒 Security', isDark),
-                    const SizedBox(height: 12),
-                    _buildFeatureSection(isDark, _securityFeatures),
-                    const SizedBox(height: 24),
-                    
-                    // Convenience
-                    _buildSectionHeader('📱 Convenience', isDark),
-                    const SizedBox(height: 12),
-                    _buildFeatureSection(isDark, _convenienceFeatures),
-                    const SizedBox(height: 24),
-                    
-                    // Pro Tips
-                    _buildProTipsSection(isDark),
-                  ],
-                ),
+          ),
+          
+          // Content
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Intro
+                  _buildIntroCard(isDark),
+                  const SizedBox(height: 20),
+                  
+                  // Core Features
+                  _buildSectionHeader('💰 Core Features', isDark),
+                  const SizedBox(height: 12),
+                  _buildFeatureSection(isDark, _coreFeatures),
+                  const SizedBox(height: 24),
+                  
+                  // Analytics
+                  _buildSectionHeader('📊 Analytics & Insights', isDark),
+                  const SizedBox(height: 12),
+                  _buildFeatureSection(isDark, _analyticsFeatures),
+                  const SizedBox(height: 24),
+                  
+                  // Budgeting
+                  _buildSectionHeader('🎯 Budgeting', isDark),
+                  const SizedBox(height: 12),
+                  _buildFeatureSection(isDark, _budgetingFeatures),
+                  const SizedBox(height: 24),
+                  
+                  // Gamification
+                  _buildSectionHeader('🔥 Gamification', isDark),
+                  const SizedBox(height: 12),
+                  _buildFeatureSection(isDark, _gamificationFeatures),
+                  const SizedBox(height: 24),
+                  
+                  // Quick Actions
+                  _buildSectionHeader('⚡ Quick Actions', isDark),
+                  const SizedBox(height: 12),
+                  _buildFeatureSection(isDark, _quickActionFeatures),
+                  const SizedBox(height: 24),
+                  
+                  // Security
+                  _buildSectionHeader('🔒 Security', isDark),
+                  const SizedBox(height: 12),
+                  _buildFeatureSection(isDark, _securityFeatures),
+                  const SizedBox(height: 24),
+                  
+                  // Convenience
+                  _buildSectionHeader('📱 Convenience', isDark),
+                  const SizedBox(height: 12),
+                  _buildFeatureSection(isDark, _convenienceFeatures),
+                  const SizedBox(height: 24),
+                  
+                  // Pro Tips
+                  _buildProTipsSection(isDark),
+                ],
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

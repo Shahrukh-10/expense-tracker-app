@@ -4,9 +4,8 @@ import 'package:flutter_animate/flutter_animate.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/glass/glass_button.dart';
-import '../widgets/animated/liquid_background.dart';
 
-/// Premium onboarding screen
+/// Premium onboarding screen with static glassmorphism background
 class OnboardingScreen extends StatefulWidget {
   final VoidCallback onComplete;
 
@@ -78,22 +77,33 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final currentColors = _pages[_currentPage].gradientColors;
     
     return Scaffold(
       backgroundColor: isDark ? AppColors.darkBackground : AppColors.lightBackground,
       body: Stack(
         children: [
-          // Background
-          if (isDark)
-            LiquidBackground(
-              colors: [
-                _pages[_currentPage].gradientColors[0].withOpacity(0.15),
-                _pages[_currentPage].gradientColors[1].withOpacity(0.1),
-              ],
-              orbCount: 3,
-              minOrbSize: 100,
-              maxOrbSize: 250,
+          // Static gradient background that changes with page
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 500),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: isDark
+                    ? [
+                        AppColors.darkBackground,
+                        currentColors[0].withOpacity(0.08),
+                        AppColors.darkBackground,
+                      ]
+                    : [
+                        AppColors.lightBackground,
+                        currentColors[0].withOpacity(0.05),
+                        AppColors.lightBackground,
+                      ],
+              ),
             ),
+          ),
           
           // Content
           SafeArea(
