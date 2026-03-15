@@ -49,7 +49,7 @@ class ComparisonService {
       period1Total: period1Total,
       period2Total: period2Total,
       difference: difference,
-      percentChange: percentChange,
+      percentChange: percentChange.toDouble(),
       period1Count: period1Expenses.length,
       period2Count: period2Expenses.length,
       categoryComparisons: categoryComparisons,

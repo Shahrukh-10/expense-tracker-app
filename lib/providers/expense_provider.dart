@@ -267,6 +267,20 @@ class ExpenseProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  // Add expense directly (for undo restore)
+  Future<void> addExpense(Expense expense) async {
+    try {
+      await _storageService.addExpense(expense);
+      _expenses.add(expense);
+      _expenses.sort((a, b) => b.date.compareTo(a.date));
+      _refreshAccounts();
+      notifyListeners();
+    } catch (e) {
+      _error = 'Failed to add expense: $e';
+      notifyListeners();
+    }
+  }
+
   // Add expense manually without AI
   Future<void> addExpenseManual({
     required String description,

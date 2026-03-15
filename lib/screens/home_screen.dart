@@ -19,6 +19,8 @@ import 'transaction_detail_screen.dart';
 import 'budget_screen.dart';
 import 'recurring_screen.dart';
 import 'ai_insights_screen.dart';
+import 'add_expense_screen.dart';
+import '../services/undo_service.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({Key? key}) : super(key: key);
@@ -1512,12 +1514,12 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
     );
   }
 
-  /// Edit expense - navigate to edit screen
+  /// Edit expense - navigate to transaction detail screen
   void _editExpense(BuildContext context, Expense expense) {
     Navigator.push(
       context,
       PageTransitions.slideRight(
-        page: AddExpenseScreen(expenseToEdit: expense),
+        page: TransactionDetailScreen(expense: expense),
       ),
     );
   }
