@@ -12,6 +12,13 @@ import '../widgets/animated_card.dart';
 import '../widgets/space_background.dart';
 import '../widgets/dashboard_widgets.dart';
 import '../widgets/daily_limit_progress.dart';
+// Glass widgets for liquid morphism
+import '../widgets/glass/glass_card.dart';
+import '../widgets/animated/liquid_background.dart';
+import '../widgets/premium/premium_balance_card.dart';
+import '../widgets/premium/premium_streak_card.dart';
+import '../widgets/premium/daily_limit_widget.dart';
+import '../widgets/premium/premium_transaction_tile.dart';
 import 'calendar_screen.dart';
 import '../utils/page_transitions.dart';
 import 'sms_import_screen.dart';
@@ -20,7 +27,14 @@ import 'budget_screen.dart';
 import 'recurring_screen.dart';
 import 'ai_insights_screen.dart';
 import 'add_expense_screen.dart';
+import 'insights_screen.dart';
+import 'achievements_screen.dart';
+import 'comparison_screen.dart';
+import 'analytics_screen.dart';
+import 'settings_screen.dart';
+import 'app_guide_screen.dart';
 import '../services/undo_service.dart';
+import '../services/streak_service.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({Key? key}) : super(key: key);
@@ -240,7 +254,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
     
     return Scaffold(
       backgroundColor: isDark ? const Color(0xFF0F0F1E) : const Color(0xFFF8F9FC),
-      body: RefreshIndicator(
+      drawer: _buildNavigationDrawer(context, isDark),
+      body: LiquidBackground(
+        orbCount: 3,
+        opacity: isDark ? 0.15 : 0.08,
+        child: RefreshIndicator(
         onRefresh: _handleRefresh,
         color: const Color(0xFF667EEA),
         backgroundColor: isDark ? const Color(0xFF1E1E30) : Colors.white,
@@ -278,6 +296,23 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
+                                // Menu button
+                                GestureDetector(
+                                  onTap: () => Scaffold.of(context).openDrawer(),
+                                  child: Container(
+                                    padding: const EdgeInsets.all(10),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white.withOpacity(0.15),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: const Icon(
+                                      Icons.menu_rounded,
+                                      color: Colors.white,
+                                      size: 22,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
                                 Expanded(
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -419,6 +454,246 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
           ],
         ),
       ),
+      ), // Close LiquidBackground
+    );
+  }
+
+  /// Navigation drawer with access to all features
+  Widget _buildNavigationDrawer(BuildContext context, bool isDark) {
+    return Drawer(
+      backgroundColor: isDark ? const Color(0xFF1A1A2E) : Colors.white,
+      child: SafeArea(
+        child: Column(
+          children: [
+            // Header
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFF667EEA), Color(0xFF764BA2)],
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.2),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: const Icon(
+                      Icons.account_balance_wallet_rounded,
+                      color: Colors.white,
+                      size: 32,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Expense Tracker',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 22,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  Text(
+                    'AI-Powered Finance',
+                    style: TextStyle(
+                      color: Colors.white.withOpacity(0.8),
+                      fontSize: 14,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            
+            // Menu items
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                children: [
+                  _buildDrawerItem(
+                    context, isDark,
+                    icon: Icons.home_rounded,
+                    label: 'Home',
+                    isSelected: true,
+                    onTap: () => Navigator.pop(context),
+                  ),
+                  _buildDrawerItem(
+                    context, isDark,
+                    icon: Icons.insights_rounded,
+                    label: 'Financial Insights',
+                    color: const Color(0xFF8B5CF6),
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(context, PageTransitions.slideRight(page: const InsightsScreen()));
+                    },
+                  ),
+                  _buildDrawerItem(
+                    context, isDark,
+                    icon: Icons.emoji_events_rounded,
+                    label: 'Achievements',
+                    color: const Color(0xFFF59E0B),
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(context, PageTransitions.slideRight(page: const AchievementsScreen()));
+                    },
+                  ),
+                  _buildDrawerItem(
+                    context, isDark,
+                    icon: Icons.calendar_month_rounded,
+                    label: 'Calendar View',
+                    color: const Color(0xFFEC4899),
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(context, PageTransitions.slideRight(page: const CalendarScreen()));
+                    },
+                  ),
+                  _buildDrawerItem(
+                    context, isDark,
+                    icon: Icons.compare_arrows_rounded,
+                    label: 'Period Comparison',
+                    color: const Color(0xFF06B6D4),
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(context, PageTransitions.slideRight(page: const ComparisonScreen()));
+                    },
+                  ),
+                  _buildDrawerItem(
+                    context, isDark,
+                    icon: Icons.analytics_rounded,
+                    label: 'Analytics',
+                    color: const Color(0xFF10B981),
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(context, PageTransitions.slideRight(page: const AnalyticsScreen()));
+                    },
+                  ),
+                  
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    child: Divider(color: isDark ? const Color(0xFF2D2D44) : const Color(0xFFE5E7EB)),
+                  ),
+                  
+                  _buildDrawerItem(
+                    context, isDark,
+                    icon: Icons.savings_rounded,
+                    label: 'Budget Goals',
+                    color: const Color(0xFF22C55E),
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(context, PageTransitions.slideRight(page: const BudgetScreen()));
+                    },
+                  ),
+                  _buildDrawerItem(
+                    context, isDark,
+                    icon: Icons.repeat_rounded,
+                    label: 'Recurring',
+                    color: const Color(0xFF8B5CF6),
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(context, PageTransitions.slideRight(page: const RecurringScreen()));
+                    },
+                  ),
+                  _buildDrawerItem(
+                    context, isDark,
+                    icon: Icons.auto_awesome_rounded,
+                    label: 'AI Insights',
+                    color: const Color(0xFF667EEA),
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(context, PageTransitions.slideUp(page: const AIInsightsScreen()));
+                    },
+                  ),
+                  _buildDrawerItem(
+                    context, isDark,
+                    icon: Icons.help_outline_rounded,
+                    label: 'App Guide',
+                    color: const Color(0xFF06B6D4),
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(context, PageTransitions.slideRight(page: const AppGuideScreen()));
+                    },
+                  ),
+                  
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    child: Divider(color: isDark ? const Color(0xFF2D2D44) : const Color(0xFFE5E7EB)),
+                  ),
+                  
+                  _buildDrawerItem(
+                    context, isDark,
+                    icon: Icons.settings_rounded,
+                    label: 'Settings',
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(context, PageTransitions.slideRight(page: const SettingsScreen()));
+                    },
+                  ),
+                ],
+              ),
+            ),
+            
+            // Version info
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                'Version 1.0.0',
+                style: TextStyle(
+                  color: isDark ? Colors.white38 : const Color(0xFF9CA3AF),
+                  fontSize: 12,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDrawerItem(
+    BuildContext context,
+    bool isDark, {
+    required IconData icon,
+    required String label,
+    Color? color,
+    bool isSelected = false,
+    required VoidCallback onTap,
+  }) {
+    final itemColor = color ?? (isDark ? Colors.white70 : const Color(0xFF6B7280));
+    
+    return ListTile(
+      leading: Container(
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: (isSelected ? const Color(0xFF667EEA) : itemColor).withOpacity(0.15),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Icon(
+          icon,
+          color: isSelected ? const Color(0xFF667EEA) : itemColor,
+          size: 22,
+        ),
+      ),
+      title: Text(
+        label,
+        style: TextStyle(
+          color: isSelected 
+              ? const Color(0xFF667EEA) 
+              : (isDark ? Colors.white : const Color(0xFF1F2937)),
+          fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+          fontSize: 15,
+        ),
+      ),
+      selected: isSelected,
+      selectedTileColor: const Color(0xFF667EEA).withOpacity(0.1),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      onTap: onTap,
     );
   }
 

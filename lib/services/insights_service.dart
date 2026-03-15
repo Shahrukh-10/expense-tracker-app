@@ -140,11 +140,11 @@ class InsightsService {
     ).fold(0.0, (sum, e) => sum + e.amount);
     
     final remaining = monthlyBudget - spent;
-    final perDayBudget = remainingDays > 0 ? remaining / remainingDays : 0;
+    final perDayBudget = remainingDays > 0 ? remaining / remainingDays : 0.0;
     
     return RemainingBudget(
       totalRemaining: remaining,
-      perDayBudget: perDayBudget,
+      perDayBudget: perDayBudget.toDouble(),
       remainingDays: remainingDays,
       isOverBudget: remaining < 0,
     );

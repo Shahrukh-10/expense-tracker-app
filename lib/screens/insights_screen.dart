@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 import '../providers/expense_provider.dart';
+import '../models/expense_model.dart';
 import '../services/insights_service.dart';
 import '../theme/app_colors.dart';
 
@@ -139,7 +140,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
     );
   }
   
-  Widget _buildQuickStatsRow(List expenses, bool isDark) {
+  Widget _buildQuickStatsRow(List<Expense> expenses, bool isDark) {
     final avgDaily = InsightsService.getAverageDailySpend(expenses);
     final biggestExpense = InsightsService.getBiggestExpense(expenses, month: DateTime.now().month, year: DateTime.now().year);
     final mostFrequent = InsightsService.getMostFrequentCategory(expenses, month: DateTime.now().month, year: DateTime.now().year);
@@ -254,7 +255,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
     );
   }
   
-  Widget _buildSpendingVelocityCard(List expenses, bool isDark) {
+  Widget _buildSpendingVelocityCard(List<Expense> expenses, bool isDark) {
     final velocity = InsightsService.getSpendingVelocity(expenses);
     
     IconData icon;
@@ -413,7 +414,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
     ).animate().fadeIn(delay: 200.ms, duration: 400.ms).slideY(begin: 0.05);
   }
   
-  Widget _buildBudgetSplitCard(List expenses, bool isDark) {
+  Widget _buildBudgetSplitCard(List<Expense> expenses, bool isDark) {
     // Assume a monthly income (this should come from user settings)
     const monthlyIncome = 50000.0; // Default
     final analysis = InsightsService.get503020Analysis(expenses, monthlyIncome);
@@ -580,7 +581,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
     );
   }
   
-  Widget _buildTimeOfDayCard(List expenses, bool isDark) {
+  Widget _buildTimeOfDayCard(List<Expense> expenses, bool isDark) {
     final analysis = InsightsService.getTimeOfDayAnalysis(expenses);
     
     return Container(
@@ -691,7 +692,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
     );
   }
   
-  Widget _buildWeekdayWeekendCard(List expenses, bool isDark) {
+  Widget _buildWeekdayWeekendCard(List<Expense> expenses, bool isDark) {
     final comparison = InsightsService.getWeekdayWeekendComparison(expenses);
     
     return Container(
@@ -826,7 +827,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
     );
   }
   
-  Widget _buildPaymentMethodsCard(List expenses, bool isDark) {
+  Widget _buildPaymentMethodsCard(List<Expense> expenses, bool isDark) {
     final splits = InsightsService.getPaymentMethodSplit(expenses);
     
     return Container(
@@ -923,7 +924,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
     ).animate().fadeIn(delay: 600.ms, duration: 400.ms).slideY(begin: 0.05);
   }
   
-  Widget _buildMerchantRankingCard(List expenses, bool isDark) {
+  Widget _buildMerchantRankingCard(List<Expense> expenses, bool isDark) {
     final rankings = InsightsService.getMerchantRanking(expenses, limit: 5);
     
     return Container(

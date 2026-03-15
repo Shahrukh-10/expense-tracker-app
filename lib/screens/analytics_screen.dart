@@ -6,6 +6,8 @@ import 'package:provider/provider.dart';
 import '../providers/expense_provider.dart';
 import '../models/expense_model.dart';
 import '../widgets/animated_number.dart';
+import '../widgets/glass/glass_card.dart';
+import '../widgets/animated/liquid_background.dart';
 import '../utils/page_transitions.dart';
 import 'ai_insights_screen.dart';
 import 'dart:math' as math;
