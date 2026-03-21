@@ -41,6 +41,7 @@ class _RecurringScreenState extends State<RecurringScreen> {
     _service = RecurringExpenseService();
     final prefs = await SharedPreferences.getInstance();
     await _service.initialize(prefs);
+    if (!mounted) return;
     _loadExpenses();
   }
 

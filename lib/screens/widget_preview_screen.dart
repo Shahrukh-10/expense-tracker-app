@@ -27,13 +27,14 @@ class _WidgetPreviewScreenState extends State<WidgetPreviewScreen> {
 
   Future<void> _loadWidgetData() async {
     setState(() => _isLoading = true);
-    
+
     // First update widgets with latest data
     await HomeWidgetService.updateAllWidgets();
-    
+
     // Then get the data for preview
     final data = await HomeWidgetService.getWidgetData();
-    
+
+    if (!mounted) return;
     setState(() {
       _widgetData = data;
       _isLoading = false;

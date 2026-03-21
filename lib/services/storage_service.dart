@@ -56,11 +56,15 @@ class StorageService {
 
   // ===================== EXPENSE OPERATIONS =====================
 
+  // In-memory cache to avoid repeated JSON parsing and prevent race conditions
+  List<Expense>? _cachedExpenses;
+
   // Add new expense
   Future<void> addExpense(Expense expense) async {
     try {
       final all = getAllExpenses();
       all.add(expense);
+      _cachedExpenses = List.from(all);
       await _prefs.setString(key, jsonEncode(all.map((e) => e.toJson()).toList()));
     } catch (e) {
       print('Error adding expense: $e');
@@ -68,18 +72,41 @@ class StorageService {
     }
   }
 
+  // Add multiple expenses in a single write (prevents race conditions in loops)
+  Future<void> addExpensesBatch(List<Expense> expenses) async {
+    if (expenses.isEmpty) return;
+    try {
+      final all = getAllExpenses();
+      all.addAll(expenses);
+      _cachedExpenses = List.from(all);
+      await _prefs.setString(key, jsonEncode(all.map((e) => e.toJson()).toList()));
+    } catch (e) {
+      print('Error batch adding expenses: $e');
+      rethrow;
+    }
+  }
+
   // Get all expenses
   List<Expense> getAllExpenses() {
     try {
+      if (_cachedExpenses != null) return List.from(_cachedExpenses!);
+
       final data = _prefs.getString(key);
       if (data == null) return [];
-      
+
       final list = jsonDecode(data) as List;
-      return list.map((e) => Expense.fromJson(e)).toList();
+      final expenses = list.map((e) => Expense.fromJson(e)).toList();
+      _cachedExpenses = List.from(expenses);
+      return expenses;
     } catch (e) {
       print('Error getting expenses: $e');
       return [];
     }
+  }
+
+  // Invalidate cache (call after external changes)
+  void invalidateCache() {
+    _cachedExpenses = null;
   }
 
   // Get expenses for a specific date
@@ -177,6 +204,7 @@ class StorageService {
       final index = all.indexWhere((e) => e.id == id);
       if (index != -1) {
         all[index] = expense;
+        _cachedExpenses = List.from(all);
         await _prefs.setString(key, jsonEncode(all.map((e) => e.toJson()).toList()));
       }
     } catch (e) {
@@ -190,6 +218,7 @@ class StorageService {
     try {
       final all = getAllExpenses();
       all.removeWhere((e) => e.id == id);
+      _cachedExpenses = List.from(all);
       await _prefs.setString(key, jsonEncode(all.map((e) => e.toJson()).toList()));
     } catch (e) {
       print('Error deleting expense: $e');
@@ -200,6 +229,7 @@ class StorageService {
   // Clear all expenses
   Future<void> clearAllExpenses() async {
     try {
+      _cachedExpenses = [];
       await _prefs.remove(key);
     } catch (e) {
       print('Error clearing expenses: $e');

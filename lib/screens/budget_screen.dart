@@ -56,6 +56,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
     // Get SharedPreferences
     final prefs = await _getPrefs();
     await _budgetService.initialize(prefs);
+    if (!mounted) return;
     _loadBudgets();
   }
 

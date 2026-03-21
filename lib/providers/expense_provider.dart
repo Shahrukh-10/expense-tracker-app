@@ -200,12 +200,14 @@ class ExpenseProvider extends ChangeNotifier {
   Future<void> _loadExpenses() async {
     _isLoading = true;
     notifyListeners();
-    
+
     try {
+      // Invalidate cache to force fresh read from SharedPreferences
+      _storageService.invalidateCache();
       _expenses = _storageService.getAllExpenses();
       _expenses.sort((a, b) => b.date.compareTo(a.date));
       _refreshAccounts();
-      
+
       // Restore saved date range
       final savedRange = _storageService.getSavedDateRange();
       if (savedRange != null) {
@@ -213,12 +215,12 @@ class ExpenseProvider extends ChangeNotifier {
         _dateRangeEnd = savedRange['endDate'];
         print('Restored date range: $_dateRangeStart to $_dateRangeEnd');
       }
-      
+
       _error = null;
     } catch (e) {
       _error = 'Failed to load expenses: $e';
     }
-    
+
     _isLoading = false;
     notifyListeners();
   }
@@ -512,6 +514,59 @@ class ExpenseProvider extends ChangeNotifier {
     }
   }
 
+  /// Build a set of dedup keys from existing expenses.
+  /// Uses transactionId when available, otherwise falls back to a
+  /// composite key of (amount, date-to-minute, rawMessage-hash) so that
+  /// SMS without UPI references are still caught as duplicates.
+  Set<String> _buildDedupKeys(List<Expense> expenses) {
+    final keys = <String>{};
+    for (var e in expenses) {
+      // Primary key: transactionId
+      if (e.transactionId != null && e.transactionId!.isNotEmpty) {
+        keys.add('txn:${e.transactionId}');
+      }
+      // Secondary key: rawMessage content (catches same SMS re-parsed)
+      if (e.rawMessage.isNotEmpty) {
+        keys.add('raw:${e.rawMessage.hashCode}');
+      }
+      // Tertiary key: amount + date-to-minute + bank (catches near-exact dupes)
+      if (e.source == 'SMS') {
+        final dateKey = '${e.date.year}-${e.date.month}-${e.date.day}-${e.date.hour}-${e.date.minute}';
+        keys.add('composite:${e.amount}|$dateKey|${e.bankName}');
+      }
+    }
+    return keys;
+  }
+
+  /// Check if a new expense is a duplicate against the dedup key set
+  bool _isDuplicate(Expense expense, Set<String> dedupKeys) {
+    if (expense.transactionId != null && expense.transactionId!.isNotEmpty) {
+      if (dedupKeys.contains('txn:${expense.transactionId}')) return true;
+    }
+    if (expense.rawMessage.isNotEmpty) {
+      if (dedupKeys.contains('raw:${expense.rawMessage.hashCode}')) return true;
+    }
+    if (expense.source == 'SMS') {
+      final dateKey = '${expense.date.year}-${expense.date.month}-${expense.date.day}-${expense.date.hour}-${expense.date.minute}';
+      if (dedupKeys.contains('composite:${expense.amount}|$dateKey|${expense.bankName}')) return true;
+    }
+    return false;
+  }
+
+  /// Register a new expense into the dedup key set
+  void _addToDedupKeys(Expense expense, Set<String> dedupKeys) {
+    if (expense.transactionId != null && expense.transactionId!.isNotEmpty) {
+      dedupKeys.add('txn:${expense.transactionId}');
+    }
+    if (expense.rawMessage.isNotEmpty) {
+      dedupKeys.add('raw:${expense.rawMessage.hashCode}');
+    }
+    if (expense.source == 'SMS') {
+      final dateKey = '${expense.date.year}-${expense.date.month}-${expense.date.day}-${expense.date.hour}-${expense.date.minute}';
+      dedupKeys.add('composite:${expense.amount}|$dateKey|${expense.bankName}');
+    }
+  }
+
   // Auto-detect SMS from date range
   Future<void> autoDetectSMSFromDateRange(DateTime startDate, DateTime endDate, SMSService smsService) async {
     _isLoading = true;
@@ -522,14 +577,14 @@ class ExpenseProvider extends ChangeNotifier {
       // Ensure we capture full days - start at 00:00:00 and end at 23:59:59
       final adjustedStartDate = DateTime(startDate.year, startDate.month, startDate.day, 0, 0, 0);
       final adjustedEndDate = DateTime(endDate.year, endDate.month, endDate.day, 23, 59, 59);
-      
+
       print('autoDetectSMSFromDateRange: Starting fetch from $adjustedStartDate to $adjustedEndDate');
-      
+
       // Fetch SMS messages
       final smsList = await smsService.fetchSMSFromDateRange(adjustedStartDate, adjustedEndDate);
-      
+
       print('autoDetectSMSFromDateRange: Fetched ${smsList.length} SMS messages');
-      
+
       if (smsList.isEmpty) {
         _error = 'No transaction SMS found in this date range';
         print('autoDetectSMSFromDateRange: No SMS found');
@@ -541,13 +596,13 @@ class ExpenseProvider extends ChangeNotifier {
       int addedCount = 0;
       int skippedCount = 0;
 
-      // Get existing transaction IDs to prevent duplicates
-      final existingTxnIds = _expenses
-          .where((e) => e.transactionId != null && e.transactionId!.isNotEmpty)
-          .map((e) => e.transactionId!)
-          .toSet();
-      
-      print('autoDetectSMSFromDateRange: Existing transaction IDs count: ${existingTxnIds.length}');
+      // Build comprehensive dedup keys from existing expenses
+      final dedupKeys = _buildDedupKeys(_expenses);
+
+      print('autoDetectSMSFromDateRange: Existing dedup keys count: ${dedupKeys.length}');
+
+      // Collect new expenses first, then batch-save
+      final newExpenses = <Expense>[];
 
       // Process each SMS with AI
       for (var sms in smsList) {
@@ -555,7 +610,7 @@ class ExpenseProvider extends ChangeNotifier {
         final sender = sms['address'] as String;
         // Date comes as milliseconds timestamp from platform channel
         final dateValue = sms['date'];
-        final DateTime date = dateValue is int 
+        final DateTime date = dateValue is int
             ? DateTime.fromMillisecondsSinceEpoch(dateValue)
             : (dateValue is DateTime ? dateValue : DateTime.now());
 
@@ -564,46 +619,46 @@ class ExpenseProvider extends ChangeNotifier {
 
         // Convert SMS to Expense
         final expense = smsService.smsToExpense(smsBody, sender, date, aiAnalysis);
-        
+
         if (expense.amount > 0) {
-          // Check for duplicates by transaction ID (UPI reference)
-          if (expense.transactionId != null && 
-              expense.transactionId!.isNotEmpty && 
-              existingTxnIds.contains(expense.transactionId)) {
-            print('autoDetectSMSFromDateRange: Skipping duplicate txn ${expense.transactionId}');
+          // Check for duplicates using comprehensive dedup
+          if (_isDuplicate(expense, dedupKeys)) {
+            print('autoDetectSMSFromDateRange: Skipping duplicate: ${expense.description} ₹${expense.amount}');
             skippedCount++;
             continue;
           }
-          
+
           // Apply learned category if available
           final learnedCategory = _categoryLearning.predictCategory(expense.description);
           if (learnedCategory != null) {
             expense.category = learnedCategory;
             print('autoDetectSMSFromDateRange: Applied learned category "$learnedCategory" for "${expense.description}"');
           }
-          
-          // Add to existing set to prevent duplicates within this batch
-          if (expense.transactionId != null && expense.transactionId!.isNotEmpty) {
-            existingTxnIds.add(expense.transactionId!);
-          }
-          
-          // Save to storage
-          await _storageService.addExpense(expense);
-          _expenses.add(expense);
+
+          // Register in dedup keys to prevent duplicates within this batch
+          _addToDedupKeys(expense, dedupKeys);
+
+          newExpenses.add(expense);
           addedCount++;
         }
       }
-      
+
+      // Batch save all new expenses in a single write
+      if (newExpenses.isNotEmpty) {
+        await _storageService.addExpensesBatch(newExpenses);
+        _expenses.addAll(newExpenses);
+      }
+
       print('autoDetectSMSFromDateRange: Added $addedCount, skipped $skippedCount duplicates');
 
       _expenses.sort((a, b) => b.date.compareTo(a.date));
       _refreshAccounts();
-      
+
       // Auto-set date range to the imported range for immediate visibility
       _dateRangeStart = startDate;
       _dateRangeEnd = endDate;
       await _storageService.saveDateRange(startDate, endDate);
-      
+
       _error = '$addedCount new transactions imported${skippedCount > 0 ? ' ($skippedCount duplicates skipped)' : ''}';
     } catch (e) {
       _error = 'Failed to auto-detect SMS: $e';
@@ -619,81 +674,78 @@ class ExpenseProvider extends ChangeNotifier {
   Future<Map<String, int>> autoDetectSMS() async {
     int addedCount = 0;
     int skippedCount = 0;
-    
+
     try {
       final smsService = SMSService();
       final now = DateTime.now();
       // Get SMS from last 7 days
       final startDate = now.subtract(const Duration(days: 7));
-      
+
       final adjustedStartDate = DateTime(startDate.year, startDate.month, startDate.day, 0, 0, 0);
       final adjustedEndDate = DateTime(now.year, now.month, now.day, 23, 59, 59);
-      
+
       print('autoDetectSMS: Fetching from $adjustedStartDate to $adjustedEndDate');
-      
+
       final smsList = await smsService.fetchSMSFromDateRange(adjustedStartDate, adjustedEndDate);
-      
+
       if (smsList.isEmpty) {
         print('autoDetectSMS: No SMS found');
         return {'added': 0, 'skipped': 0};
       }
-      
+
       print('autoDetectSMS: Found ${smsList.length} SMS messages');
-      
-      // Get existing transaction IDs
-      final existingTxnIds = _expenses
-          .where((e) => e.transactionId != null && e.transactionId!.isNotEmpty)
-          .map((e) => e.transactionId!)
-          .toSet();
-      
+
+      // Build comprehensive dedup keys from existing expenses
+      final dedupKeys = _buildDedupKeys(_expenses);
+
+      // Collect new expenses first, then batch-save
+      final newExpenses = <Expense>[];
+
       for (var sms in smsList) {
         final smsBody = sms['body'] as String;
         final sender = sms['address'] as String;
         final dateValue = sms['date'];
-        final DateTime date = dateValue is int 
+        final DateTime date = dateValue is int
             ? DateTime.fromMillisecondsSinceEpoch(dateValue)
             : (dateValue is DateTime ? dateValue : DateTime.now());
 
         final aiAnalysis = await _aiService.analyzeExpense(smsBody, 0);
         final expense = smsService.smsToExpense(smsBody, sender, date, aiAnalysis);
-        
+
         if (expense.amount > 0) {
-          // Skip duplicates
-          if (expense.transactionId != null && 
-              expense.transactionId!.isNotEmpty && 
-              existingTxnIds.contains(expense.transactionId)) {
+          // Skip duplicates using comprehensive dedup
+          if (_isDuplicate(expense, dedupKeys)) {
             skippedCount++;
             continue;
           }
-          
+
           // Apply learned category if available
           final learnedCategory = _categoryLearning.predictCategory(expense.description);
           if (learnedCategory != null) {
             expense.category = learnedCategory;
           }
-          
-          if (expense.transactionId != null && expense.transactionId!.isNotEmpty) {
-            existingTxnIds.add(expense.transactionId!);
-          }
-          
-          await _storageService.addExpense(expense);
-          _expenses.add(expense);
+
+          _addToDedupKeys(expense, dedupKeys);
+          newExpenses.add(expense);
           addedCount++;
         }
       }
-      
-      if (addedCount > 0) {
+
+      // Batch save all new expenses in a single write
+      if (newExpenses.isNotEmpty) {
+        await _storageService.addExpensesBatch(newExpenses);
+        _expenses.addAll(newExpenses);
         _expenses.sort((a, b) => b.date.compareTo(a.date));
         _refreshAccounts();
         notifyListeners();
       }
-      
+
       print('autoDetectSMS: Added $addedCount, skipped $skippedCount');
-      
+
     } catch (e) {
       print('autoDetectSMS error: $e');
     }
-    
+
     return {'added': addedCount, 'skipped': skippedCount};
   }
   

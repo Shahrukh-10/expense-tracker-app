@@ -76,10 +76,11 @@ class _LockScreenState extends State<LockScreen> with SingleTickerProviderStateM
   
   Future<void> _verifyPin() async {
     setState(() => _isLoading = true);
-    
+
     final appLock = context.read<AppLockService>();
     final success = await appLock.authenticateWithPin(_pin);
-    
+
+    if (!mounted) return;
     if (success) {
       widget.onUnlocked();
     } else {
