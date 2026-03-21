@@ -386,7 +386,6 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           category: expense.category,
                           dateTime: expense.date,
                           animationIndex: index,
-                          showSwipeActions: false,
                           categoryColor: AppColors.getCategoryColor(expense.category),
                         ),
                       );

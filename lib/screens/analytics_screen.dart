@@ -485,6 +485,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> with TickerProviderSt
                     fontWeight: FontWeight.w600,
                     fontSize: 13,
                   ),
+                  overflow: TextOverflow.ellipsis,
+                  maxLines: 1,
                 ),
               ),
             ),
@@ -653,25 +655,33 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> with TickerProviderSt
                 child: Icon(icon, color: color, size: 14),
               ),
               const SizedBox(width: 8),
-              Text(
-                title,
-                style: TextStyle(
-                  color: isDark ? Colors.white60 : const Color(0xFF6B7280),
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
+              Expanded(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    color: isDark ? Colors.white60 : const Color(0xFF6B7280),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                  maxLines: 1,
                 ),
               ),
             ],
           ),
           const SizedBox(height: 12),
-          AnimatedNumber(
-            value: amount,
-            style: TextStyle(
-              color: isDark ? Colors.white : const Color(0xFF1F2937),
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: AnimatedNumber(
+              value: amount,
+              style: TextStyle(
+                color: isDark ? Colors.white : const Color(0xFF1F2937),
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+              ),
+              duration: const Duration(milliseconds: 1200),
             ),
-            duration: const Duration(milliseconds: 1200),
           ),
         ],
       ),
@@ -1328,6 +1338,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> with TickerProviderSt
                 color: isDark ? Colors.white60 : const Color(0xFF6B7280),
                 fontSize: 11,
               ),
+              overflow: TextOverflow.ellipsis,
+              maxLines: 1,
             ),
             Text(
               value,
@@ -1336,6 +1348,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> with TickerProviderSt
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
               ),
+              overflow: TextOverflow.ellipsis,
+              maxLines: 1,
             ),
           ],
         ),
@@ -1471,6 +1485,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> with TickerProviderSt
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
                       ),
+                      overflow: TextOverflow.ellipsis,
+                      maxLines: 1,
                     ),
                     Text(
                       '${(percentage * 100).toStringAsFixed(1)}% of total',
@@ -1478,6 +1494,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> with TickerProviderSt
                         color: isDark ? Colors.white38 : const Color(0xFF9CA3AF),
                         fontSize: 12,
                       ),
+                      overflow: TextOverflow.ellipsis,
+                      maxLines: 1,
                     ),
                   ],
                 ),

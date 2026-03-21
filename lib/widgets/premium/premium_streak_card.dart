@@ -155,14 +155,22 @@ class _PremiumStreakCardState extends State<PremiumStreakCard>
                         children: [
                           Row(
                             children: [
-                              Text(
-                                '${widget.currentStreak} Day Streak',
-                                style: TextStyle(
-                                  color: isDark
-                                      ? AppColors.darkTextPrimary
-                                      : AppColors.lightTextPrimary,
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.bold,
+                              Flexible(
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    '${widget.currentStreak} Day Streak',
+                                    style: TextStyle(
+                                      color: isDark
+                                          ? AppColors.darkTextPrimary
+                                          : AppColors.lightTextPrimary,
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                    maxLines: 1,
+                                  ),
                                 ),
                               ),
                               const SizedBox(width: 8),
@@ -180,6 +188,8 @@ class _PremiumStreakCardState extends State<PremiumStreakCard>
                               fontSize: 14,
                               fontWeight: FontWeight.w500,
                             ),
+                            overflow: TextOverflow.ellipsis,
+                            maxLines: 1,
                           ),
                           if (widget.longestStreak > widget.currentStreak) ...[
                             const SizedBox(height: 8),
@@ -191,6 +201,8 @@ class _PremiumStreakCardState extends State<PremiumStreakCard>
                                     : AppColors.lightTextTertiary,
                                 fontSize: 12,
                               ),
+                              overflow: TextOverflow.ellipsis,
+                              maxLines: 1,
                             ),
                           ],
                         ],

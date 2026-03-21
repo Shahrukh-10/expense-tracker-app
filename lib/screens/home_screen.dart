@@ -1,26 +1,28 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import 'package:flutter_slidable/flutter_slidable.dart';
 import '../providers/expense_provider.dart';
 import '../models/expense_model.dart';
 import '../widgets/animated_number.dart';
 import '../widgets/daily_limit_progress.dart';
 import '../widgets/glass/glass_card.dart';
 import '../widgets/premium/premium_transaction_tile.dart';
-import 'calendar_screen.dart';
+import '../widgets/premium/premium_streak_card.dart';
+import '../services/undo_service.dart';
 import '../utils/page_transitions.dart';
 import 'sms_import_screen.dart';
 import 'transaction_detail_screen.dart';
 import 'budget_screen.dart';
 import 'recurring_screen.dart';
-import 'ai_insights_screen.dart';
 import 'add_expense_screen.dart';
-import 'insights_screen.dart';
-import 'achievements_screen.dart';
-import 'comparison_screen.dart';
-import 'analytics_screen.dart';
 import 'settings_screen.dart';
-import 'app_guide_screen.dart';
+import 'analytics_screen.dart';
+import 'calendar_screen.dart';
+import 'ai_insights_screen.dart';
+import 'insights_screen.dart';
+import 'comparison_screen.dart';
+import 'achievements_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({Key? key}) : super(key: key);
@@ -35,10 +37,19 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
   bool _isSearchExpanded = false;
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   String _searchQuery = '';
   String _selectedQuickFilter = 'Month';
   bool _isRefreshing = false;
   DateTime? _lastRefresh;
+  
+  // Sort and filter state
+  String _sortBy = 'date';
+  bool _sortAscending = false;
+  String _selectedFilterType = 'All'; // All / Income / Expense
+  
+  // Services
+  final UndoService _undoService = UndoService();
   
   @override
   void initState() {
@@ -138,15 +149,84 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
   }
   
   List<Expense> _filterExpenses(List<Expense> expenses) {
-    if (_searchQuery.isEmpty) return expenses;
+    var filtered = expenses;
     
-    final query = _searchQuery.toLowerCase();
-    return expenses.where((e) {
-      return e.description.toLowerCase().contains(query) ||
-             e.category.toLowerCase().contains(query) ||
-             e.bankName.toLowerCase().contains(query) ||
-             _formatCurrency(e.amount).contains(query);
-    }).toList();
+    // Apply type filter
+    if (_selectedFilterType == 'Income') {
+      filtered = filtered.where((e) => !e.isDebit).toList();
+    } else if (_selectedFilterType == 'Expense') {
+      filtered = filtered.where((e) => e.isDebit).toList();
+    }
+    
+    // Apply search query
+    if (_searchQuery.isNotEmpty) {
+      final query = _searchQuery.toLowerCase();
+      filtered = filtered.where((e) {
+        return e.description.toLowerCase().contains(query) ||
+               e.category.toLowerCase().contains(query) ||
+               e.bankName.toLowerCase().contains(query) ||
+               _formatCurrency(e.amount).contains(query);
+      }).toList();
+    }
+    
+    // Apply sort
+    filtered.sort((a, b) {
+      int result;
+      switch (_sortBy) {
+        case 'amount':
+          result = a.amount.compareTo(b.amount);
+          break;
+        case 'category':
+          result = a.category.compareTo(b.category);
+          break;
+        case 'date':
+        default:
+          result = a.date.compareTo(b.date);
+          break;
+      }
+      return _sortAscending ? result : -result;
+    });
+    
+    return filtered;
+  }
+  
+  Future<void> _deleteExpenseWithUndo(BuildContext context, Expense expense) async {
+    final provider = context.read<ExpenseProvider>();
+    
+    // Store for undo
+    _undoService.storeDeletedExpense(expense);
+    
+    // Delete
+    await provider.deleteExpense(expense.id);
+    
+    if (!mounted) return;
+    
+    // Show undo snackbar
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: const Row(
+          children: [
+            Icon(Icons.delete_rounded, color: Colors.white, size: 18),
+            SizedBox(width: 8),
+            Text('Transaction deleted'),
+          ],
+        ),
+        backgroundColor: const Color(0xFF374151),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        duration: const Duration(seconds: 4),
+        action: SnackBarAction(
+          label: 'Undo',
+          textColor: const Color(0xFF667EEA),
+          onPressed: () async {
+            final restored = _undoService.restoreExpense();
+            if (restored != null) {
+              await provider.addExpense(restored);
+            }
+          },
+        ),
+      ),
+    );
   }
 
   Future<void> _handleRefresh() async {
@@ -219,9 +299,63 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
         : const Color(0xFFF5F7FF);
     
     return Scaffold(
+      key: _scaffoldKey,
       backgroundColor: backgroundColor,
-      drawer: _buildNavigationDrawer(context, isDark),
-      body: RefreshIndicator(
+      drawer: _buildDrawer(context, isDark),
+      body: Stack(
+        children: [
+          // Glassmorphism gradient background
+          Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: isDark
+                    ? [
+                        const Color(0xFF0F0F1E),
+                        const Color(0xFF1A1A2E),
+                        const Color(0xFF16213E),
+                      ]
+                    : [
+                        const Color(0xFFF0F4FF),
+                        const Color(0xFFF5F0FF),
+                        const Color(0xFFF8F9FF),
+                      ],
+                stops: const [0.0, 0.5, 1.0],
+              ),
+            ),
+          ),
+          // Subtle frosted accent blobs (glassmorphism)
+          Positioned(
+            top: -80,
+            right: -60,
+            child: Container(
+              width: 260,
+              height: 260,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: isDark
+                    ? const Color(0xFF667EEA).withOpacity(0.08)
+                    : const Color(0xFF667EEA).withOpacity(0.12),
+              ),
+            ),
+          ),
+          Positioned(
+            bottom: 200,
+            left: -80,
+            child: Container(
+              width: 200,
+              height: 200,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: isDark
+                    ? const Color(0xFF764BA2).withOpacity(0.06)
+                    : const Color(0xFF764BA2).withOpacity(0.08),
+              ),
+            ),
+          ),
+          // Main content
+          RefreshIndicator(
         onRefresh: _handleRefresh,
         color: const Color(0xFF667EEA),
         backgroundColor: isDark ? const Color(0xFF1E1E30) : Colors.white,
@@ -272,13 +406,25 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                     const DailyLimitProgress(),
                     const SizedBox(height: 16),
                     
+                    // Dashboard Widgets (Streak + Quick Stats mini-widgets)
+                    _buildDashboardWidgets(context, isDark),
+                    const SizedBox(height: 16),
+                    
                     // Quick Stats
                     _buildQuickStats(context, isDark),
                     const SizedBox(height: 20),
                     
                     // AI Insights Button
                     _buildAIInsightsButton(context, isDark),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 12),
+                    
+                    // Filter Pills (All / Income / Expense)
+                    _buildFilterPills(context, isDark),
+                    const SizedBox(height: 12),
+                    
+                    // Import from SMS Button
+                    _buildImportButton(context, isDark),
+                    const SizedBox(height: 20),
                     
                     // Transactions Header
                     _buildTransactionsHeader(context, isDark),
@@ -293,17 +439,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
           ],
         ),
       ),
-      // FAB for adding expense
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () {
-          Navigator.push(
-            context,
-            PageTransitions.slideUp(page: const AddExpenseScreen()),
-          );
-        },
-        backgroundColor: const Color(0xFF667EEA),
-        icon: const Icon(Icons.add_rounded, color: Colors.white),
-        label: const Text('Add', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+        ],
       ),
     );
   }
@@ -329,20 +465,17 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  // Menu button
-                  GestureDetector(
-                    onTap: () => Scaffold.of(context).openDrawer(),
-                    child: Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.15),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Icon(
-                        Icons.menu_rounded,
-                        color: Colors.white,
-                        size: 22,
-                      ),
+                  // Sync indicator (menu moved to bottom nav)
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.15),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(
+                      Icons.account_balance_wallet_rounded,
+                      color: Colors.white,
+                      size: 22,
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -357,6 +490,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                             fontSize: 14,
                             fontWeight: FontWeight.w500,
                           ),
+                          overflow: TextOverflow.ellipsis,
+                          maxLines: 1,
                         ),
                         const SizedBox(height: 2),
                         const Text(
@@ -366,6 +501,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                             fontSize: 24,
                             fontWeight: FontWeight.bold,
                           ),
+                          overflow: TextOverflow.ellipsis,
+                          maxLines: 1,
                         ),
                       ],
                     ),
@@ -417,233 +554,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
           ),
         ),
       ),
-    );
-  }
-
-  Widget _buildNavigationDrawer(BuildContext context, bool isDark) {
-    return Drawer(
-      backgroundColor: isDark ? const Color(0xFF1A1A2E) : Colors.white,
-      child: SafeArea(
-        child: Column(
-          children: [
-            // Header
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(24),
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [Color(0xFF667EEA), Color(0xFF764BA2)],
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.2),
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: const Icon(
-                      Icons.account_balance_wallet_rounded,
-                      color: Colors.white,
-                      size: 32,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'Expense Tracker',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  Text(
-                    'AI-Powered Finance',
-                    style: TextStyle(
-                      color: Colors.white.withOpacity(0.8),
-                      fontSize: 14,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            
-            // Menu items
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                children: [
-                  _buildDrawerItem(context, isDark,
-                    icon: Icons.home_rounded,
-                    label: 'Home',
-                    isSelected: true,
-                    onTap: () => Navigator.pop(context),
-                  ),
-                  _buildDrawerItem(context, isDark,
-                    icon: Icons.insights_rounded,
-                    label: 'Financial Insights',
-                    color: const Color(0xFF8B5CF6),
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(context, PageTransitions.slideRight(page: const InsightsScreen()));
-                    },
-                  ),
-                  _buildDrawerItem(context, isDark,
-                    icon: Icons.emoji_events_rounded,
-                    label: 'Achievements',
-                    color: const Color(0xFFF59E0B),
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(context, PageTransitions.slideRight(page: const AchievementsScreen()));
-                    },
-                  ),
-                  _buildDrawerItem(context, isDark,
-                    icon: Icons.calendar_month_rounded,
-                    label: 'Calendar View',
-                    color: const Color(0xFFEC4899),
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(context, PageTransitions.slideRight(page: const CalendarScreen()));
-                    },
-                  ),
-                  _buildDrawerItem(context, isDark,
-                    icon: Icons.compare_arrows_rounded,
-                    label: 'Period Comparison',
-                    color: const Color(0xFF06B6D4),
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(context, PageTransitions.slideRight(page: const ComparisonScreen()));
-                    },
-                  ),
-                  _buildDrawerItem(context, isDark,
-                    icon: Icons.analytics_rounded,
-                    label: 'Analytics',
-                    color: const Color(0xFF10B981),
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(context, PageTransitions.slideRight(page: const AnalyticsScreen()));
-                    },
-                  ),
-                  
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    child: Divider(color: isDark ? const Color(0xFF2D2D44) : const Color(0xFFE5E7EB)),
-                  ),
-                  
-                  _buildDrawerItem(context, isDark,
-                    icon: Icons.savings_rounded,
-                    label: 'Budget Goals',
-                    color: const Color(0xFF22C55E),
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(context, PageTransitions.slideRight(page: const BudgetScreen()));
-                    },
-                  ),
-                  _buildDrawerItem(context, isDark,
-                    icon: Icons.repeat_rounded,
-                    label: 'Recurring',
-                    color: const Color(0xFF8B5CF6),
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(context, PageTransitions.slideRight(page: const RecurringScreen()));
-                    },
-                  ),
-                  _buildDrawerItem(context, isDark,
-                    icon: Icons.auto_awesome_rounded,
-                    label: 'AI Insights',
-                    color: const Color(0xFF667EEA),
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(context, PageTransitions.slideUp(page: const AIInsightsScreen()));
-                    },
-                  ),
-                  _buildDrawerItem(context, isDark,
-                    icon: Icons.help_outline_rounded,
-                    label: 'App Guide',
-                    color: const Color(0xFF06B6D4),
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(context, PageTransitions.slideRight(page: const AppGuideScreen()));
-                    },
-                  ),
-                  
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    child: Divider(color: isDark ? const Color(0xFF2D2D44) : const Color(0xFFE5E7EB)),
-                  ),
-                  
-                  _buildDrawerItem(context, isDark,
-                    icon: Icons.settings_rounded,
-                    label: 'Settings',
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(context, PageTransitions.slideRight(page: const SettingsScreen()));
-                    },
-                  ),
-                ],
-              ),
-            ),
-            
-            // Version info
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text(
-                'Version 1.0.0',
-                style: TextStyle(
-                  color: isDark ? Colors.white38 : const Color(0xFF9CA3AF),
-                  fontSize: 12,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDrawerItem(
-    BuildContext context,
-    bool isDark, {
-    required IconData icon,
-    required String label,
-    Color? color,
-    bool isSelected = false,
-    required VoidCallback onTap,
-  }) {
-    final itemColor = color ?? (isDark ? Colors.white70 : const Color(0xFF6B7280));
-    
-    return ListTile(
-      leading: Container(
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          color: (isSelected ? const Color(0xFF667EEA) : itemColor).withOpacity(0.15),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Icon(
-          icon,
-          color: isSelected ? const Color(0xFF667EEA) : itemColor,
-          size: 22,
-        ),
-      ),
-      title: Text(
-        label,
-        style: TextStyle(
-          color: isSelected 
-              ? const Color(0xFF667EEA) 
-              : (isDark ? Colors.white : const Color(0xFF1F2937)),
-          fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-          fontSize: 15,
-        ),
-      ),
-      selected: isSelected,
-      selectedTileColor: const Color(0xFF667EEA).withOpacity(0.1),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      onTap: onTap,
     );
   }
 
@@ -746,7 +656,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
             icon: Icons.calendar_month_rounded,
             label: 'Calendar',
             color: const Color(0xFFEC4899),
-            onTap: () => Navigator.push(context, PageTransitions.slideRight(page: const CalendarScreen())),
+            onTap: () => Navigator.push(context, PageTransitions.slideRight(page: const AnalyticsScreen())),
             isDark: isDark,
           ),
         ),
@@ -1169,6 +1079,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                   color: isDark ? Colors.white38 : const Color(0xFF9CA3AF),
                   fontSize: 13,
                 ),
+                overflow: TextOverflow.ellipsis,
+                maxLines: 1,
               ),
               
               const SizedBox(height: 16),
@@ -1187,14 +1099,20 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                             color: isDark ? Colors.white38 : const Color(0xFF9CA3AF),
                             fontSize: 11,
                           ),
+                          overflow: TextOverflow.ellipsis,
+                          maxLines: 1,
                         ),
                         const SizedBox(height: 4),
-                        Text(
-                          '₹${_formatAmount(avgTransaction)}',
-                          style: TextStyle(
-                            color: isDark ? Colors.white : const Color(0xFF1F2937),
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            '₹${_formatAmount(avgTransaction)}',
+                            style: TextStyle(
+                              color: isDark ? Colors.white : const Color(0xFF1F2937),
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                       ],
@@ -1217,6 +1135,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                               color: isDark ? Colors.white38 : const Color(0xFF9CA3AF),
                               fontSize: 11,
                             ),
+                            overflow: TextOverflow.ellipsis,
+                            maxLines: 1,
                           ),
                           const SizedBox(height: 4),
                           Text(
@@ -1226,6 +1146,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                               fontSize: 16,
                               fontWeight: FontWeight.w600,
                             ),
+                            overflow: TextOverflow.ellipsis,
+                            maxLines: 1,
                           ),
                         ],
                       ),
@@ -1306,23 +1228,33 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                 child: Icon(icon, color: color, size: 18),
               ),
               const SizedBox(width: 10),
-              Text(
-                label,
-                style: TextStyle(
-                  color: isDark ? Colors.white60 : const Color(0xFF6B7280),
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
+              Expanded(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    color: isDark ? Colors.white60 : const Color(0xFF6B7280),
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                  maxLines: 1,
                 ),
               ),
             ],
           ),
           const SizedBox(height: 12),
-          Text(
-            _formatCurrency(amount),
-            style: TextStyle(
-              color: isDark ? Colors.white : const Color(0xFF1F2937),
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              _formatCurrency(amount),
+              style: TextStyle(
+                color: isDark ? Colors.white : const Color(0xFF1F2937),
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+              ),
+              overflow: TextOverflow.ellipsis,
+              maxLines: 1,
             ),
           ),
         ],
@@ -1391,31 +1323,295 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
   }
 
   Widget _buildTransactionsHeader(BuildContext context, bool isDark) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Recent Transactions',
-          style: TextStyle(
-            color: isDark ? Colors.white : const Color(0xFF1F2937),
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        GestureDetector(
-          onTap: () {
-            setState(() => _showAllTransactions = !_showAllTransactions);
-          },
-          child: Text(
-            _showAllTransactions ? 'Show Less' : 'View All',
-            style: const TextStyle(
-              color: Color(0xFF667EEA),
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              'Recent Transactions',
+              style: TextStyle(
+                color: isDark ? Colors.white : const Color(0xFF1F2937),
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+              ),
             ),
-          ),
+            GestureDetector(
+              onTap: () {
+                setState(() => _showAllTransactions = !_showAllTransactions);
+              },
+              child: Text(
+                _showAllTransactions ? 'Show Less' : 'View All',
+                style: const TextStyle(
+                  color: Color(0xFF667EEA),
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        // Sort options row
+        Row(
+          children: [
+            Text(
+              'Sort:',
+              style: TextStyle(
+                color: isDark ? Colors.white54 : const Color(0xFF6B7280),
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+              ),
+              overflow: TextOverflow.ellipsis,
+              maxLines: 1,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    _buildSortOption('Date', 'date', isDark),
+                    const SizedBox(width: 6),
+                    _buildSortOption('Amount', 'amount', isDark),
+                    const SizedBox(width: 6),
+                    _buildSortOption('Category', 'category', isDark),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            // Ascending/descending toggle
+            GestureDetector(
+              onTap: () => setState(() => _sortAscending = !_sortAscending),
+              child: Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: isDark ? Colors.white.withOpacity(0.08) : Colors.black.withOpacity(0.06),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: isDark ? Colors.white.withOpacity(0.12) : Colors.black.withOpacity(0.08),
+                  ),
+                ),
+                child: Icon(
+                  _sortAscending ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
+                  size: 16,
+                  color: const Color(0xFF667EEA),
+                ),
+              ),
+            ),
+          ],
         ),
       ],
+    );
+  }
+
+  Widget _buildSortOption(String label, String value, bool isDark) {
+    final isSelected = _sortBy == value;
+    return GestureDetector(
+      onTap: () => setState(() => _sortBy = value),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? const Color(0xFF667EEA).withOpacity(0.15)
+              : (isDark ? Colors.white.withOpacity(0.06) : Colors.black.withOpacity(0.04)),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: isSelected
+                ? const Color(0xFF667EEA).withOpacity(0.5)
+                : (isDark ? Colors.white.withOpacity(0.1) : Colors.black.withOpacity(0.08)),
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: isSelected
+                ? const Color(0xFF667EEA)
+                : (isDark ? Colors.white60 : const Color(0xFF6B7280)),
+            fontSize: 12,
+            fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSlidableTransaction(BuildContext context,
+    Expense expense,
+    ExpenseProvider provider,
+    int index,
+    bool isDark,
+  ) {
+    return Slidable(
+      key: ValueKey(expense.id),
+      startActionPane: ActionPane(
+        motion: const DrawerMotion(),
+        extentRatio: 0.25,
+        children: [
+          SlidableAction(
+            onPressed: (ctx) {
+              Navigator.push(
+                context,
+                PageTransitions.slideRight(
+                  page: TransactionDetailScreen(expense: expense),
+                ),
+              );
+            },
+            backgroundColor: const Color(0xFF667EEA),
+            foregroundColor: Colors.white,
+            icon: Icons.edit_rounded,
+            label: 'Edit',
+            borderRadius: const BorderRadius.horizontal(left: Radius.circular(16)),
+          ),
+        ],
+      ),
+      endActionPane: ActionPane(
+        motion: const DrawerMotion(),
+        extentRatio: 0.25,
+        dismissible: DismissiblePane(
+          onDismissed: () => _deleteExpenseWithUndo(context, expense),
+        ),
+        children: [
+          SlidableAction(
+            onPressed: (ctx) => _deleteExpenseWithUndo(context, expense),
+            backgroundColor: const Color(0xFFEF4444),
+            foregroundColor: Colors.white,
+            icon: Icons.delete_rounded,
+            label: 'Delete',
+            borderRadius: const BorderRadius.horizontal(right: Radius.circular(16)),
+          ),
+        ],
+      ),
+      child: PremiumTransactionTile(
+        title: expense.description,
+        amount: expense.amount,
+        isExpense: expense.isDebit,
+        category: expense.category,
+        categoryColor: _getCategoryColor(expense.category),
+        dateTime: expense.date,
+        paymentMethod: expense.bankName.isNotEmpty ? expense.bankName : null,
+        animationIndex: index,
+        isActive: !expense.isInactive,
+        onTap: () {
+          Navigator.push(
+            context,
+            PageTransitions.slideRight(
+              page: TransactionDetailScreen(expense: expense),
+            ),
+          );
+        },
+        onLongPress: () => _showMarkInactiveDialog(context, expense, provider),
+        onDelete: () => _deleteExpenseWithUndo(context, expense),
+      ),
+    );
+  }
+
+  void _showMarkInactiveDialog(BuildContext context, Expense expense, ExpenseProvider provider) {
+    final isCurrentlyInactive = expense.isInactive;
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        final isDark = Theme.of(ctx).brightness == Brightness.dark;
+        return Container(
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF1A1A2E) : Colors.white,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+          ),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 40, height: 4,
+                decoration: BoxDecoration(
+                  color: isDark ? Colors.white24 : Colors.black12,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                expense.description.isNotEmpty ? expense.description : expense.category,
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: isDark ? Colors.white : const Color(0xFF1F2937),
+                ),
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 20),
+              ListTile(
+                leading: Container(
+                  width: 40, height: 40,
+                  decoration: BoxDecoration(
+                    color: (isCurrentlyInactive ? Colors.green : Colors.orange).withOpacity(0.12),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    isCurrentlyInactive ? Icons.visibility_rounded : Icons.visibility_off_rounded,
+                    color: isCurrentlyInactive ? Colors.green : Colors.orange,
+                  ),
+                ),
+                title: Text(
+                  isCurrentlyInactive ? 'Mark as Active' : 'Mark as Inactive',
+                  style: TextStyle(
+                    color: isDark ? Colors.white : const Color(0xFF1F2937),
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                subtitle: Text(
+                  isCurrentlyInactive
+                      ? 'Include this transaction in totals'
+                      : 'Exclude from totals (hidden from calculations)',
+                  style: TextStyle(
+                    color: isDark ? Colors.white54 : const Color(0xFF6B7280),
+                    fontSize: 12,
+                  ),
+                ),
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  if (isCurrentlyInactive) {
+                    await provider.markExpenseActive(expense.id);
+                  } else {
+                    await provider.markExpenseInactive(expense.id);
+                  }
+                },
+              ),
+              ListTile(
+                leading: Container(
+                  width: 40, height: 40,
+                  decoration: BoxDecoration(
+                    color: Colors.red.withOpacity(0.12),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(Icons.delete_rounded, color: Colors.red),
+                ),
+                title: Text(
+                  'Delete Transaction',
+                  style: TextStyle(
+                    color: isDark ? Colors.white : const Color(0xFF1F2937),
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                subtitle: Text(
+                  'Permanently remove this transaction',
+                  style: TextStyle(
+                    color: isDark ? Colors.white54 : const Color(0xFF6B7280),
+                    fontSize: 12,
+                  ),
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _deleteExpenseWithUndo(context, expense);
+                },
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -1472,31 +1668,525 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
             
             return Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: PremiumTransactionTile(
-                title: expense.description,
-                amount: expense.amount,
-                isExpense: expense.isDebit,
-                category: expense.category,
-                categoryColor: _getCategoryColor(expense.category),
-                dateTime: expense.date,
-                paymentMethod: expense.bankName.isNotEmpty ? expense.bankName : null,
-                animationIndex: index,
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    PageTransitions.slideRight(
-                      page: TransactionDetailScreen(expense: expense),
-                    ),
-                  );
-                },
-                onDelete: () async {
-                  await provider.deleteExpense(expense.id);
-                },
-              ),
+              child: _buildSlidableTransaction(context, expense, provider, index, isDark),
             );
           }).toList(),
         );
       },
+    );
+  }
+
+  /// Dashboard widgets row: Streak card + mini quick-stat widgets
+  Widget _buildDashboardWidgets(BuildContext context, bool isDark) {
+    return Consumer<ExpenseProvider>(
+      builder: (context, provider, _) {
+        final expenses = provider.accountExpenses;
+        
+        // Calculate streak data from expenses
+        final today = DateTime.now();
+        final todayExpenses = expenses.where((e) {
+          return e.date.year == today.year &&
+                 e.date.month == today.month &&
+                 e.date.day == today.day;
+        }).toList();
+        
+        final todayTotal = todayExpenses
+            .where((e) => e.isDebit)
+            .fold(0.0, (sum, e) => sum + e.amount);
+        
+        // Count consecutive days with transactions (simple streak)
+        int currentStreak = 0;
+        for (int i = 0; i < 30; i++) {
+          final day = today.subtract(Duration(days: i));
+          final hasTransaction = expenses.any((e) =>
+            e.date.year == day.year &&
+            e.date.month == day.month &&
+            e.date.day == day.day);
+          if (hasTransaction) {
+            currentStreak++;
+          } else if (i > 0) {
+            break;
+          }
+        }
+        
+        final longestStreak = currentStreak; // Simplified
+        
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Streak card
+            PremiumStreakCard(
+              currentStreak: currentStreak,
+              longestStreak: longestStreak,
+              isActive: todayTotal > 0 || todayExpenses.isNotEmpty,
+              totalSaved: null,
+              daysUnderBudget: currentStreak,
+              onTap: () {
+                Navigator.push(
+                  context,
+                  PageTransitions.slideRight(page: const AnalyticsScreen()),
+                );
+              },
+            ),
+            const SizedBox(height: 12),
+            // Mini stats row
+            Row(
+              children: [
+                Expanded(
+                  child: _buildMiniStatCard(
+                    context,
+                    isDark,
+                    label: "Today's Spend",
+                    value: _formatCurrency(todayTotal),
+                    icon: Icons.today_rounded,
+                    color: const Color(0xFFEF4444),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _buildMiniStatCard(
+                    context,
+                    isDark,
+                    label: 'Transactions',
+                    value: '${expenses.length}',
+                    icon: Icons.receipt_long_rounded,
+                    color: const Color(0xFF667EEA),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildMiniStatCard(
+    BuildContext context,
+    bool isDark, {
+    required String label,
+    required String value,
+    required IconData icon,
+    required Color color,
+  }) {
+    return GlassCard(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      borderRadius: 14,
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: color.withOpacity(0.15),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, color: color, size: 18),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    value,
+                    style: TextStyle(
+                      color: isDark ? Colors.white : const Color(0xFF1F2937),
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
+                  ),
+                ),
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: isDark ? Colors.white54 : const Color(0xFF6B7280),
+                    fontSize: 11,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                  maxLines: 1,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Filter pills: All / Income / Expense
+  Widget _buildFilterPills(BuildContext context, bool isDark) {
+    const filters = ['All', 'Income', 'Expense'];
+    return SizedBox(
+      height: 40,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: filters.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        itemBuilder: (context, index) {
+          final filter = filters[index];
+          final isSelected = _selectedFilterType == filter;
+          
+          Color chipColor;
+          if (filter == 'Income') {
+            chipColor = const Color(0xFF10B981);
+          } else if (filter == 'Expense') {
+            chipColor = const Color(0xFFEF4444);
+          } else {
+            chipColor = const Color(0xFF667EEA);
+          }
+          
+          return GestureDetector(
+            onTap: () => setState(() => _selectedFilterType = filter),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+              decoration: BoxDecoration(
+                color: isSelected
+                    ? chipColor.withOpacity(0.18)
+                    : (isDark ? Colors.white.withOpacity(0.07) : Colors.white.withOpacity(0.8)),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: isSelected
+                      ? chipColor.withOpacity(0.6)
+                      : (isDark ? Colors.white.withOpacity(0.12) : Colors.black.withOpacity(0.08)),
+                  width: 1.5,
+                ),
+                boxShadow: isSelected
+                    ? [
+                        BoxShadow(
+                          color: chipColor.withOpacity(0.2),
+                          blurRadius: 8,
+                          offset: const Offset(0, 2),
+                        ),
+                      ]
+                    : null,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (filter == 'Income') ...[
+                    Icon(Icons.arrow_upward_rounded, size: 14, color: isSelected ? chipColor : Colors.green.withOpacity(0.6)),
+                    const SizedBox(width: 4),
+                  ] else if (filter == 'Expense') ...[
+                    Icon(Icons.arrow_downward_rounded, size: 14, color: isSelected ? chipColor : Colors.red.withOpacity(0.6)),
+                    const SizedBox(width: 4),
+                  ],
+                  Text(
+                    filter,
+                    style: TextStyle(
+                      color: isSelected
+                          ? chipColor
+                          : (isDark ? Colors.white70 : const Color(0xFF374151)),
+                      fontSize: 13,
+                      fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  /// Import from SMS button
+  Widget _buildImportButton(BuildContext context, bool isDark) {
+    return GestureDetector(
+      onTap: () async {
+        await Navigator.push(
+          context,
+          PageTransitions.slideRight(page: const SMSImportScreen()),
+        );
+        if (mounted) setState(() {});
+      },
+      child: GlassCard(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        borderRadius: 14,
+        glowColor: const Color(0xFF667EEA),
+        glowIntensity: 0.3,
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF667EEA), Color(0xFF764BA2)],
+                ),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(
+                Icons.sms_rounded,
+                color: Colors.white,
+                size: 20,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Import from SMS',
+                    style: TextStyle(
+                      color: isDark ? Colors.white : const Color(0xFF1F2937),
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
+                  ),
+                  Text(
+                    'Scan your bank messages',
+                    style: TextStyle(
+                      color: isDark ? Colors.white54 : const Color(0xFF6B7280),
+                      fontSize: 12,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
+                  ),
+                ],
+              ),
+            ),
+            Icon(
+              Icons.arrow_forward_ios_rounded,
+              size: 14,
+              color: isDark ? Colors.white38 : const Color(0xFF9CA3AF),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Navigation drawer
+  Widget _buildDrawer(BuildContext context, bool isDark) {
+    return Drawer(
+      backgroundColor: isDark ? const Color(0xFF1A1A2E) : Colors.white,
+      child: SafeArea(
+        child: Column(
+          children: [
+            // Header
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFF667EEA), Color(0xFF764BA2)],
+                ),
+                borderRadius: const BorderRadius.only(
+                  bottomLeft: Radius.circular(20),
+                  bottomRight: Radius.circular(20),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 56,
+                    height: 56,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.2),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(Icons.account_balance_wallet_rounded,
+                        color: Colors.white, size: 28),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'ExpenseTracker AI',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Your smart finance companion',
+                    style: TextStyle(
+                      color: Colors.white.withOpacity(0.8),
+                      fontSize: 13,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            // Navigation items
+            _buildDrawerItem(
+              context,
+              icon: Icons.home_rounded,
+              label: 'Home',
+              isActive: true,
+              isDark: isDark,
+              onTap: () => Navigator.pop(context),
+            ),
+            _buildDrawerItem(
+              context,
+              icon: Icons.analytics_rounded,
+              label: 'Analytics',
+              isDark: isDark,
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.push(context,
+                    PageTransitions.slideRight(page: const AnalyticsScreen()));
+              },
+            ),
+            _buildDrawerItem(
+              context,
+              icon: Icons.account_balance_wallet_rounded,
+              label: 'Budget',
+              isDark: isDark,
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.push(context,
+                    PageTransitions.slideRight(page: const BudgetScreen()));
+              },
+            ),
+            _buildDrawerItem(
+              context,
+              icon: Icons.calendar_month_rounded,
+              label: 'Calendar',
+              isDark: isDark,
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.push(context,
+                    PageTransitions.slideRight(page: const CalendarScreen()));
+              },
+            ),
+            _buildDrawerItem(
+              context,
+              icon: Icons.refresh_rounded,
+              label: 'Recurring',
+              isDark: isDark,
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.push(context,
+                    PageTransitions.slideRight(page: const RecurringScreen()));
+              },
+            ),
+            _buildDrawerItem(
+              context,
+              icon: Icons.auto_awesome_rounded,
+              label: 'AI Insights',
+              isDark: isDark,
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.push(context,
+                    PageTransitions.slideRight(page: const AIInsightsScreen()));
+              },
+            ),
+            _buildDrawerItem(
+              context,
+              icon: Icons.lightbulb_rounded,
+              label: 'Insights',
+              isDark: isDark,
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.push(context,
+                    PageTransitions.slideRight(page: const InsightsScreen()));
+              },
+            ),
+            _buildDrawerItem(
+              context,
+              icon: Icons.compare_arrows_rounded,
+              label: 'Comparison',
+              isDark: isDark,
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.push(context,
+                    PageTransitions.slideRight(page: const ComparisonScreen()));
+              },
+            ),
+            _buildDrawerItem(
+              context,
+              icon: Icons.emoji_events_rounded,
+              label: 'Achievements',
+              isDark: isDark,
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.push(context,
+                    PageTransitions.slideRight(page: const AchievementsScreen()));
+              },
+            ),
+            _buildDrawerItem(
+              context,
+              icon: Icons.sms_rounded,
+              label: 'Import from SMS',
+              isDark: isDark,
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.push(context,
+                    PageTransitions.slideRight(page: const SMSImportScreen()));
+              },
+            ),
+            const Spacer(),
+            Divider(color: isDark ? Colors.white12 : Colors.black12),
+            _buildDrawerItem(
+              context,
+              icon: Icons.settings_rounded,
+              label: 'Settings',
+              isDark: isDark,
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.push(context,
+                    PageTransitions.slideRight(page: const SettingsScreen()));
+              },
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDrawerItem(
+    BuildContext context, {
+    required IconData icon,
+    required String label,
+    required bool isDark,
+    required VoidCallback onTap,
+    bool isActive = false,
+  }) {
+    return ListTile(
+      leading: Container(
+        width: 38,
+        height: 38,
+        decoration: BoxDecoration(
+          color: isActive
+              ? const Color(0xFF667EEA).withOpacity(0.15)
+              : (isDark ? Colors.white.withOpacity(0.06) : Colors.black.withOpacity(0.04)),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Icon(
+          icon,
+          color: isActive ? const Color(0xFF667EEA) : (isDark ? Colors.white70 : const Color(0xFF374151)),
+          size: 20,
+        ),
+      ),
+      title: Text(
+        label,
+        style: TextStyle(
+          color: isActive
+              ? const Color(0xFF667EEA)
+              : (isDark ? Colors.white : const Color(0xFF1F2937)),
+          fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
+          fontSize: 15,
+        ),
+      ),
+      onTap: onTap,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
     );
   }
 }

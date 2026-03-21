@@ -115,6 +115,8 @@ class BudgetCard extends StatelessWidget {
                           fontSize: 16,
                           fontWeight: FontWeight.w600,
                         ),
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
                       ),
                       const SizedBox(height: 2),
                       Container(
@@ -130,6 +132,8 @@ class BudgetCard extends StatelessWidget {
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
                           ),
+                          overflow: TextOverflow.ellipsis,
+                          maxLines: 1,
                         ),
                       ),
                     ],
@@ -201,25 +205,31 @@ class BudgetCard extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Spent',
-                      style: TextStyle(
-                        color: isDark ? Colors.white38 : const Color(0xFF9CA3AF),
-                        fontSize: 11,
+                Flexible(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Spent',
+                        style: TextStyle(
+                          color: isDark ? Colors.white38 : const Color(0xFF9CA3AF),
+                          fontSize: 11,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
                       ),
-                    ),
-                    Text(
-                      _formatCurrency(status.spent),
-                      style: TextStyle(
-                        color: isDark ? Colors.white : const Color(0xFF1F2937),
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
+                      Text(
+                        _formatCurrency(status.spent),
+                        style: TextStyle(
+                          color: isDark ? Colors.white : const Color(0xFF1F2937),
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.center,
@@ -231,28 +241,36 @@ class BudgetCard extends StatelessWidget {
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
                       ),
+                      overflow: TextOverflow.ellipsis,
+                      maxLines: 1,
                     ),
                   ],
                 ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      'Budget',
-                      style: TextStyle(
-                        color: isDark ? Colors.white38 : const Color(0xFF9CA3AF),
-                        fontSize: 11,
+                Flexible(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        'Budget',
+                        style: TextStyle(
+                          color: isDark ? Colors.white38 : const Color(0xFF9CA3AF),
+                          fontSize: 11,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
                       ),
-                    ),
-                    Text(
-                      _formatCurrency(status.budget.limit),
-                      style: TextStyle(
-                        color: isDark ? Colors.white70 : const Color(0xFF6B7280),
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
+                      Text(
+                        _formatCurrency(status.budget.limit),
+                        style: TextStyle(
+                          color: isDark ? Colors.white70 : const Color(0xFF6B7280),
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ],
             ),
